@@ -11,7 +11,7 @@
   const T = WB.Territory = {};
   // Supabase project. The key is the project's PUBLIC anon / publishable key (safe in a web app: row level security
   // decides what it can do). Never put the service_role / secret key here.
-  T.CFG = { url: 'https://pwimnfvbufqobtvxjnze.supabase.co', key: '' };
+  T.CFG = { url: 'https://pwimnfvbufqobtvxjnze.supabase.co', key: 'sb_publishable_oLALTnwK-CwP1phPcXFlSw_b-qK6Iqi' };
   D.TERR = {
     Z: 19,                 // cell zoom
     MAX_ACC: 35,           // ignore GPS fixes less accurate than this (m)
