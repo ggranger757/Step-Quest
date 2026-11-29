@@ -1396,6 +1396,7 @@
     const s = S();
     const changed = UI.set($('#scr-map'), `<div class="scr-wrap">
       <div class="scr-head"><h1>World map</h1><button class="btn ghost sm" type="button" data-act="back-world">Back to walking</button></div>
+      <button class="tq-entry pbox" type="button" data-act="territory"><span class="tq-entry-ic" aria-hidden="true"></span><span><b>Territory${WB.Territory && WB.Territory.walk() && WB.Territory.walk().on ? ' · walk in progress' : ''}</b><span class="lbl">Claim real streets by walking them. Rivals can take them back.</span></span><span aria-hidden="true">›</span></button>
       <div class="path">${D.WORLDS.map((w, i) => {
         const open = s.unlocked.includes(w.id), cur = s.world === w.id, pct = G.explorePct(w.id);
         const wp = G.worldProgress(w);
@@ -1473,6 +1474,7 @@
       case 'heal-info': UI.goHub('bag', 'potions'); break;
       case 'tasks': if (d.mt) UI.missionTab = d.mt; UI.go('tasks'); break;
       case 'map': UI.go('map'); break;
+      case 'territory': WB.Territory.open(); break;
       case 'notify-toggle': { const onNow = WB.Remind.toggle(); if (onNow && WB.Remind.canAsk()) WB.Remind.ask().then(() => UI.renderProfile()); UI.renderProfile(); break; }
       case 'notify-allow': WB.Remind.ask().then(() => UI.renderProfile()); break;
       case 'back-world': UI.go('world'); break;
