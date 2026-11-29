@@ -9,10 +9,13 @@
 (() => {
   const D = WB.DATA, G = WB.Game, S = () => WB.state, esc = WB.esc, T = WB.Territory;
   const LB = (WB.LB = {});
+  // what you can rank by (3.12.1: one list, every stat on each card)
   const BOARDS = [
-    ['steps', 'Steps', 'Total steps'], ['level', 'Level', 'Level'], ['territory', 'Territory', 'Cells held'],
-    ['battles', 'Battles', 'Battles won'], ['artifacts', 'Artifacts', 'Artifacts found'], ['bosses', 'Bosses', 'Bosses beaten'],
+    ['steps', 'Total steps'], ['level', 'Level'], ['territory', 'Territory'], ['battles', 'Battles won'],
+    ['artifacts', 'Artifacts'], ['bosses', 'Bosses beaten'], ['best_day', 'Best day'], ['streak', 'Best streak'],
   ];
+  // the stats on every card: [column, label, icon]
+  const CHIPS = [['steps', 'Steps', 'steps'], ['territory', 'Cells', 'flag'], ['battles', 'Wins', 'sword'], ['artifacts', 'Artifacts', 'gem'], ['bosses', 'Bosses', 'trophy'], ['best_day', 'Best day', 'bolt']];
   const SYNC_MS = 5 * 60e3;
   LB.on = () => T && T.ready();
   const st = () => { const s = S(); if (!s.lb || typeof s.lb !== 'object') s.lb = { joined: false }; return s.lb; };
@@ -53,12 +56,15 @@
     if (!r.ok) throw new Error('board ' + r.status); return r;
   };
   const COLS = 'id,name,avatar,skin,color,level,steps,best_day,streak,battles,guardians,bosses,artifacts,worlds,eggs,territory,updated_at';
-  const cache = {}; let board = 'steps', loading = false, failed = false, openRow = null, root = null;
+  const cache = {}; let board = 'steps', search = '', loading = false, failed = false, root = null, searchT = 0;
+  const ck = (b) => b + '|' + search;
   async function load(b, force) {
-    const c = cache[b]; if (!force && c && Date.now() - c.at < 60e3) return;
+    const key = ck(b), c = cache[key]; if (!force && c && Date.now() - c.at < 60e3) return;
     loading = true; paint();
     try {
-      const rows = await (await pub(`/rest/v1/sq_leaders?select=${COLS}&order=${b}.desc,updated_at.asc&limit=50`)).json();
+      // a name search keeps everyone's real rank: ranks come from the full board, not the filtered list
+      const q = search ? '&name=ilike.' + encodeURIComponent('*' + search.replace(/[*%,()]/g, '') + '*') : '';
+      const rows = await (await pub(`/rest/v1/sq_leaders?select=${COLS}&order=${b}.desc,updated_at.asc&limit=50${q}`)).json();
       let mine = null, rank = null;
       const me = T.me(), m = st();
       if (me && m.joined) {
@@ -66,8 +72,9 @@
         if (mine) { const r = await pub(`/rest/v1/sq_leaders?select=id&${b}=gt.${+mine[b] || 0}&limit=1`, { Prefer: 'count=exact' }); const k = (r.headers.get('content-range') || '').match(/\/(\d+)/); rank = k ? +k[1] + 1 : null; }
       }
       // ranks, ties share (1, 2, 2, 4)
-      let prev = null, rk = 0; rows.forEach((r, i) => { if (r[b] !== prev) { rk = i + 1; prev = r[b]; } r.rk = rk; });
-      cache[b] = { at: Date.now(), rows, mine, rank }; failed = false;
+      if (!search) { let prev = null, rk = 0; rows.forEach((r, i) => { if (r[b] !== prev) { rk = i + 1; prev = r[b]; } r.rk = rk; }); }
+      else await Promise.all(rows.map(async (r) => { const x = await pub(`/rest/v1/sq_leaders?select=id&${b}=gt.${+r[b] || 0}&limit=1`, { Prefer: 'count=exact' }); const k = (x.headers.get('content-range') || '').match(/\/(\d+)/); r.rk = k ? +k[1] + 1 : '–'; }));
+      cache[key] = { at: Date.now(), rows, mine, rank }; failed = false;
     } catch (e) { failed = true; }
     loading = false; paint();
   }
@@ -76,31 +83,29 @@
   LB.render = (el) => { root = el; paint(); load(board); if (st().joined) LB.sync(); };
   const val = (r, b) => (b === 'level' ? 'Lv ' + r.level : WB.fmt(r[b] || 0));
   const head = (r, size = 40) => `<canvas class="lb-av" width="${size}" height="${size}" data-lbav="${esc(D.AVATARS.some((a) => a.id === r.avatar) ? r.avatar : 'scavenger')}" data-lbsk="${esc(r.skin || '')}" aria-hidden="true"></canvas>`;
-  const detail = (r) => `<div class="lb-detail">${[
-    ['Steps', WB.fmt(r.steps)], ['Best day', WB.fmt(r.best_day)], ['Best streak', r.streak + ' days'], ['Battles won', WB.fmt(r.battles)],
-    ['Guardians', r.guardians + '/' + D.WORLDS.length], ['Bosses', WB.fmt(r.bosses)], ['Artifacts', r.artifacts + '/' + D.FIND_TOTAL],
-    ['Worlds', r.worlds + '/' + D.WORLDS.length], ['Eggs hatched', WB.fmt(r.eggs)], ['Territory', WB.fmt(r.territory) + ' cells'],
-  ].map(([l, v]) => `<div><span class="lbl">${l}</span><b>${v}</b></div>`).join('')}</div>`;
-  const row = (r, b, me) => `<li class="lb-row pbox ${r.id === me ? 'me' : ''} ${r.rk <= 3 ? 'top top' + r.rk : ''}">
-      <button type="button" class="lb-hit" data-lbrow="${esc(r.id)}" aria-expanded="${openRow === r.id}" aria-label="Rank ${r.rk}: ${esc(r.name)}, ${esc(val(r, b))}${r.id === me ? ' (you)' : ''}. Show all stats.">
-      <span class="lb-rank">${r.rk <= 3 ? ['🥇', '🥈', '🥉'][r.rk - 1] : r.rk}</span>${head(r)}
-      <span class="lb-who"><b>${esc(r.name)}${r.id === me ? '<small>You</small>' : ''}</b><small><i class="lb-dot" style="background:${D.isHex(r.color) ? r.color : '#8a84b5'}"></i>Lv ${r.level} · ${WB.fmt(r.territory)} cells</small></span>
-      <span class="lb-val">${esc(val(r, b))}</span></button>${openRow === r.id ? detail(r) : ''}</li>`;
+  const chips = (r, b) => `<span class="lb-chips">${CHIPS.map(([k, l, ic]) => `<span class="lb-chip ${k === b ? 'on' : ''}">${WB.icon(ic, 1)}<b>${WB.fmt(r[k] || 0)}</b><small>${l}</small></span>`).join('')}</span>`;
+  const row = (r, b, me) => `<li class="lb-row pbox ${r.id === me ? 'me' : ''} ${r.rk <= 3 ? 'top top' + r.rk : ''}" aria-label="Rank ${r.rk}: ${esc(r.name)}, level ${r.level}${r.id === me ? ' (you)' : ''}. ${CHIPS.map(([k, l]) => l + ' ' + WB.fmt(r[k] || 0)).join(', ')}.">
+      <span class="lb-top"><span class="lb-rank">${typeof r.rk === 'number' && r.rk <= 3 ? ['🥇', '🥈', '🥉'][r.rk - 1] : r.rk}</span>${head(r)}
+      <span class="lb-who"><b>${esc(r.name)}${r.id === me ? '<small>You</small>' : ''}</b><small><i class="lb-dot" style="background:${D.isHex(r.color) ? r.color : '#8a84b5'}"></i>Lv ${r.level} · ${r.worlds} world${r.worlds === 1 ? '' : 's'}${r.streak ? ' · ' + r.streak + '-day streak' : ''}</small></span>
+      ${CHIPS.some(([k]) => k === b) ? '' : `<span class="lb-val">${esc(val(r, b))}</span>`}</span>${chips(r, b)}</li>`;
   function paint() {
     if (!root || !root.isConnected) return;
     if (!LB.on()) { root.innerHTML = '<p class="scr-note">The leaderboard isn’t connected yet.</p>'; return; }
-    const m = st(), c = cache[board], me = T.me(), lbl = BOARDS.find((x) => x[0] === board);
-    const tabs = `<div class="seg lb-tabs" role="tablist" aria-label="Leaderboards">${BOARDS.map(([id, l]) => `<button type="button" role="tab" data-lbb="${id}" aria-selected="${board === id}">${l}</button>`).join('')}</div>`;
+    const m = st(), c = cache[ck(board)], me = T.me(), lbl = BOARDS.find((x) => x[0] === board);
+    const filters = `<div class="lb-filters"><label class="lb-f"><span class="lbl">Rank by</span><select data-lbsort>${BOARDS.map(([id, l]) => `<option value="${id}" ${board === id ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <label class="lb-f"><span class="lbl">Find a walker</span><input type="search" data-lbq maxlength="24" placeholder="Name" value="${esc(search)}" autocomplete="off" enterkeyhint="search"></label></div>`;
     const join = !m.joined ? `<div class="lb-join pbox"><h3>Join the leaderboard</h3>
         <p class="sd">Posting shares your walker’s name (${esc(LB.payload().name)}), look and level, plus your steps, best day, streak, battles won, guardians, bosses, artifacts, worlds, eggs hatched and territory. It updates on its own; leave anytime and your row is deleted.</p>
         <button class="btn gold" type="button" data-lb="join">Post my stats</button></div>` : '';
-    const mine = m.joined && c && c.mine ? `<div class="lb-mine"><p class="lbl">Your rank · ${esc(lbl[2])}</p><ol class="lb-ol">${row({ ...c.mine, rk: c.rank || '–' }, board, me)}</ol></div>` : '';
-    const list = c ? (c.rows.length ? `<ol class="lb-ol">${c.rows.map((r) => row(r, board, me)).join('')}</ol>` : `<p class="lb-empty pbox">No one has posted yet. Be the first!</p>`)
+    const mine = m.joined && !search && c && c.mine ? `<div class="lb-mine"><p class="lbl">Your rank · ${esc(lbl[1])}</p><ol class="lb-ol">${row({ ...c.mine, rk: c.rank || '–' }, board, me)}</ol></div>` : '';
+    const list = c ? (c.rows.length ? `<ol class="lb-ol">${c.rows.map((r) => row(r, board, me)).join('')}</ol>` : `<p class="lb-empty pbox">${search ? 'No walker named “' + esc(search) + '” on the board.' : 'No one has posted yet. Be the first!'}</p>`)
       : `<p class="lb-wait">${loading ? 'Loading…' : ''}</p>`;
-    const foot = `<div class="lb-foot"><span class="lbl">${failed ? 'Can’t reach the leaderboard. Showing what was loaded last.' : c ? 'Top 50 · ' + esc(lbl[2]) : ''}${m.err ? ' · Last post failed: ' + esc(m.err) : ''}</span>${m.joined ? '<button class="btn ghost sm" type="button" data-lb="leave">Leave</button>' : ''}</div>`;
-    root.innerHTML = tabs + join + mine + list + foot;
-    root.querySelectorAll('[data-lbb]').forEach((b) => (b.onclick = () => { board = b.dataset.lbb; openRow = null; WB.Sfx.play('tap'); paint(); load(board); }));
-    root.querySelectorAll('[data-lbrow]').forEach((b) => (b.onclick = () => { openRow = openRow === b.dataset.lbrow ? null : b.dataset.lbrow; WB.Sfx.play('tap'); paint(); }));
+    const foot = `<div class="lb-foot"><span class="lbl">${failed ? 'Can’t reach the leaderboard. Showing what was loaded last.' : c ? (search ? 'Matching “' + esc(search) + '” · ' : 'Top 50 · ') + 'ranked by ' + esc(lbl[1].toLowerCase()) : ''}${m.err ? ' · Last post failed: ' + esc(m.err) : ''}</span>${m.joined ? '<button class="btn ghost sm" type="button" data-lb="leave">Leave</button>' : ''}</div>`;
+    const had = root.querySelector('[data-lbq]'), focused = had && document.activeElement === had, caret = focused ? had.selectionStart : 0;
+    root.innerHTML = filters + join + mine + list + foot;
+    if (focused) { const q = root.querySelector('[data-lbq]'); q.focus(); try { q.setSelectionRange(caret, caret); } catch (e) { /* not a text field */ } }
+    root.querySelector('[data-lbsort]').onchange = (e) => { board = e.target.value; WB.Sfx.play('tap'); paint(); load(board); };
+    root.querySelector('[data-lbq]').oninput = (e) => { clearTimeout(searchT); const v = e.target.value.trim().slice(0, 24); searchT = setTimeout(() => { if (v === search) return; search = v; paint(); load(board); }, 350); };
     const j = root.querySelector('[data-lb="join"]'); if (j) j.onclick = async () => {
       j.disabled = true; j.textContent = 'Posting…'; m.joined = true; m.sent = 0; m.sig = '';
       const ok = await LB.sync(true); if (!ok) { m.joined = false; j.disabled = false; j.textContent = 'Post my stats'; WB.UI.toast({ kicker: 'Leaderboard', title: 'Couldn’t post: ' + (m.err || 'try again.'), cls: 'msg' }); paint(); return; }
