@@ -79,6 +79,29 @@
     loading = false; paint();
   }
 
+  // ---------- 3.12.2: live while the Ranks page is open ----------
+  // your card shows your stats as they change (territory stays the server's count), your stats are posted every
+  // 15 s at most while you watch, and the board reloads every 30 s for everyone else's changes and your rank
+  const showing = () => !!(root && root.isConnected && document.visibilityState === 'visible');
+  function live(c, me) {
+    const p = LB.payload(); delete p.id;
+    if (c.mine) Object.assign(c.mine, p);
+    c.rows.forEach((r) => { if (r.id === me) Object.assign(r, p); });
+  }
+  let liveSent = 0, liveT = 0, lastSig = '';
+  WB.bus.on('state', () => {
+    if (!showing() || !st().joined) return;
+    const sig = JSON.stringify(LB.payload()); if (sig === lastSig) return; lastSig = sig;
+    paint();   // your card, right away
+    clearTimeout(liveT);
+    liveT = setTimeout(async () => {
+      if (!showing()) return;
+      liveSent = Date.now(); const m = st(); m.sent = 0;
+      if (await LB.sync()) load(board, true);   // new rank once the server has it
+    }, Math.max(0, 15e3 - (Date.now() - liveSent)));
+  });
+  setInterval(() => { if (showing()) load(board, true); }, 30e3);
+
   // ---------- the screen ----------
   LB.render = (el) => { root = el; paint(); load(board); if (st().joined) LB.sync(); };
   const val = (r, b) => (b === 'level' ? 'Lv ' + r.level : WB.fmt(r[b] || 0));
@@ -92,6 +115,7 @@
     if (!root || !root.isConnected) return;
     if (!LB.on()) { root.innerHTML = '<p class="scr-note">The leaderboard isn’t connected yet.</p>'; return; }
     const m = st(), c = cache[ck(board)], me = T.me(), lbl = BOARDS.find((x) => x[0] === board);
+    if (m.joined && c) live(c, me);
     const filters = `<div class="lb-filters"><label class="lb-f"><span class="lbl">Rank by</span><select data-lbsort>${BOARDS.map(([id, l]) => `<option value="${id}" ${board === id ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <label class="lb-f"><span class="lbl">Find a walker</span><input type="search" data-lbq maxlength="24" placeholder="Name" value="${esc(search)}" autocomplete="off" enterkeyhint="search"></label></div>`;
     const join = !m.joined ? `<div class="lb-join pbox"><h3>Join the leaderboard</h3>
