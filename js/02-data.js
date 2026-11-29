@@ -636,9 +636,31 @@
     : p.role === 'shoot' ? { id: 'volley', name: SP_SHOT[p.proj] || 'Volley', desc: 'Three shots that pierce guards.' }
     : p.role === 'heal' ? { id: 'renewal', name: 'Renewal', desc: 'A big heal for you (20%) and itself (40%), and clears poison and burns.' }
     : { id: 'rally', name: /^rock_/.test(p.id) ? 'Stone Skin' : 'Rally', desc: 'You take 30% less damage for 3 turns.' };
+  // 3.10.14: every pet also has a SKILL on top of its job and special
+  //   attackers / shooters: a chance for their hit to put a status on the creature (by how they attack)
+  //   healers: Second Wind (once a fight, when you drop below 30% HP, heal 25% at once)
+  //   guardians: Counter (when they jump in front of a hit, they hit back for half of what they took)
+  const SK = (id, name, eff, chance, desc) => ({ id, name, eff, chance, desc });
+  const SK_SHOT = {
+    spit: SK('venom', 'Venom', 'poison', 0.25, '25% chance its shot poisons the creature.'),
+    ember: SK('scorch', 'Scorch', 'burn', 0.25, '25% chance its shot sets the creature burning.'),
+    stone: SK('daze', 'Daze', 'stun', 0.12, '12% chance its shot stuns the creature: it loses its next turn.'),
+    spark: SK('jolt', 'Jolt', 'stun', 0.12, '12% chance its shot stuns the creature: it loses its next turn.'),
+    water: SK('soak', 'Soak', 'weaken', 0.25, '25% chance its shot weakens the creature’s attacks for 3 turns.'),
+    orb: SK('hex', 'Hex', 'weaken', 0.25, '25% chance its shot weakens the creature’s attacks for 3 turns.'),
+    feather: SK('pinpoint', 'Pinpoint', 'sunder', 0.25, '25% chance its shot breaks the creature’s guard: +25% damage taken for 2 turns.'),
+  };
+  D.petSkill = (p) => p.role === 'attack' ? (/^(Charges|Rams|Smashes|Pummels|Gores|Mauls|Pounces)/.test(p.atkVerb || '')
+      ? SK('stagger', 'Stagger', 'stun', 0.12, '12% chance its hit stuns the creature: it loses its next turn.')
+      : SK('rend', 'Rend', 'sunder', 0.2, '20% chance its hit breaks the creature’s guard: +25% damage taken for 2 turns.'))
+    : p.role === 'shoot' ? (SK_SHOT[p.proj] || SK_SHOT.orb)
+    : p.role === 'heal' ? SK('secondwind', 'Second Wind', null, 1, 'Once a fight, when you drop below 30% HP, it heals you 25% at once.')
+    : SK('counter', /^rock_/.test(p.id) ? 'Spikes' : 'Counter', null, 1, 'When it jumps in front of a hit, it strikes back for half of what it took.');
+  D.PET_ROLE_NAME = { attack: 'Attacker', shoot: 'Shooter', heal: 'Healer', guard: 'Guardian' };
   // how a pet helps, in a few words (Shop and Inventory cards)
   D.petRoleText = (p) => (p.role === 'attack' ? 'Attacker: only attacks. ' + p.atkVerb + ' the creature after your moves.' : p.role === 'shoot' ? 'Shooter: only attacks. ' + p.atkVerb + ' the creature after your moves.'
     : p.role === 'heal' ? 'Healer: only heals. Restores ' + Math.round(p.heal * 100) + '% of your HP and ' + Math.round(p.heal * 150) + '% of its own each turn.' : 'Guardian: only defends. Takes part of every hit, with a ' + Math.round(p.block * 100) + '% chance to jump in front and take most of it.')
+    + ' Skill: ' + D.petSkill(p).name + ' (' + D.petSkill(p).desc.replace(/\.$/, '') + ').'
     + ' Special: ' + D.petSpecial(p).name + ' (' + D.petSpecial(p).desc.replace(/\.$/, '') + ').';
   D.petMaxHp = (p, lvl) => Math.round(p.hp + p.hp * 0.04 * (lvl - 1));
 

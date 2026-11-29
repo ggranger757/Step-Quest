@@ -416,7 +416,7 @@
     const sg = st.sg, gb = !!shown.gb, gn = st.shield ? (st.shield.belt ? 'Belt' : 'Shield') : 'Guard';
     const guardRow = !st.shield ? `<div class="pl-sg none" aria-label="No shield or belt">${WB.icon('shield', 1)}<span class="lbl">Shield</span><span class="bar sg thin"><i style="width:0%"></i></span><span class="lbl">None</span></div>` : `<div class="pl-sg ${!gb && (shown.def || h.autoGuard > 0) ? 'on' : ''} ${gb ? 'broken' : ''}" aria-label="${gn} gauge ${gb ? 'broken' : Math.round(shown.sg) + ' of ' + sg.max}">${WB.icon('shield', 1)}<span class="lbl">${gn}</span><span class="bar sg thin ${!gb && shown.sg / sg.max < 0.3 ? 'low' : ''}"><i style="width:${gb ? 0 : Math.max(0, Math.min(100, shown.sg / sg.max * 100))}%"></i></span><span class="lbl" data-sgn="1">${gb ? 'Broken' : Math.max(0, Math.round(shown.sg))}</span></div>`;
     $('#b-ph').innerHTML = plate(S().name, `Lv ${h.lvl}`, disp.hero, ghost.hero, h.max, hst, 'hp') + guardRow +
-      (p ? `<div class="pl-pet ${shown.pet <= 0 ? 'ko' : ''}">${WB.icon('paw', 1)}<span class="lbl">${WB.esc(p.name)}</span>${bar(disp.pet, ghost.pet, p.max, 'hp thin')}<span class="lbl" data-hpn="pet">${shown.pet <= 0 ? 'KO' : Math.round(disp.pet)}</span></div>` : '');
+      (p ? `<div class="pl-pet ${shown.pet <= 0 ? 'ko' : ''}">${WB.icon('paw', 1)}<span class="lbl">${WB.esc(p.name)}</span>${bar(disp.pet, ghost.pet, p.max, 'hp thin')}<span class="lbl" data-hpn="pet">${shown.pet <= 0 ? 'KO' : Math.round(disp.pet)}</span></div>${petRow(p)}` : '');
     // both plates are always the same size: the shorter one grows to match the taller one
     const pe = $('#b-pe'), ph = $('#b-ph'); pe.style.minHeight = ph.style.minHeight = '';
     const hgt = Math.max(pe.offsetHeight, ph.offsetHeight); if (hgt) pe.style.minHeight = ph.style.minHeight = hgt + 'px';
@@ -628,6 +628,19 @@
     WB.Sfx.play('creature'); floater(hpText(-dmg), 'hero', big ? 'crit' : 'dmg'); plates();
   };
   function flash(color) { const f = $('#b-flash'); if (!f || WB.reducedMotion()) return; f.style.background = color || '#ffffff'; f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); }
+  // 3.10.14: what your pet does, on its plate: role, skill, and a meter that fills toward its special (tap for details)
+  const petRow = (p) => {
+    const n = D.PET_SP_EVERY, c = Math.min(n, p.charge), ready = c >= n - 1, ko = shown.pet <= 0;
+    const pips = Array.from({ length: n }, (_, i) => `<i class="${i < (ready ? n : c) ? 'on' : ''}"></i>`).join('');
+    return `<button type="button" class="pl-pk r-${p.role}${ko ? ' ko' : ''}" data-petinfo aria-label="${WB.esc(p.name)}: ${D.PET_ROLE_NAME[p.role]}. Skill ${WB.esc(p.skill.name)}. Special ${WB.esc(p.sp.name)}${ko ? '' : ready ? ' is ready' : ', ' + c + ' of ' + n + ' charged'}. Tap for details."><span class="pk-role">${D.PET_ROLE_NAME[p.role]}</span><span class="pk-sk">${WB.esc(p.skill.name)}${p.role === 'heal' && p.windUsed ? ' ✓' : ''}</span><span class="pk-sp${ready && !ko ? ' ready' : ''}"><span class="pk-spn">${WB.esc(p.sp.name)}</span><span class="pk-pips" aria-hidden="true">${pips}</span></span></button>`;
+  };
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('[data-petinfo]'); const st = WB.Battle.st;
+    if (!b || !st || !st.pet) return;
+    const p = st.pet;
+    log(p.name + ', ' + D.PET_ROLE_NAME[p.role].toLowerCase() + '. Skill, ' + p.skill.name + ': ' + p.skill.desc + ' Special, ' + p.sp.name + ' (every ' + D.PET_SP_EVERY + ' moves): ' + p.sp.desc);
+    WB.Sfx.play('tap');
+  });
   const healHero = (n) => { if (!n) return; shown.hero += n; floater(hpText(n), 'hero', 'heal'); plates(); };
   const bolt = (from, to, color) => fx.push({ type: 'bolt', x0: from === 'enemy' ? view.ex - 10 : view.hx + 10, x1: to === 'enemy' ? view.ex - 6 : view.hx + 6, y: view.world.ground - 34, t: 0, color });
   // effects bounced back on the attacker after a hit (ward on the creature; reverse / counter / mirror on you)
@@ -659,7 +672,8 @@
         await sleep(dur * 1000 + 20);
         burst(view.ex - 4, eY(), P.c[Object.keys(P.c)[0]], 6);
         if (ev.dmg) hurtEnemy(ev.dmg, false, P.c[Object.keys(P.c)[0]]); else floater('Miss', 'enemy', 'miss');
-        await sleep(300); return;
+        if (ev.skill) { await sleep(200); floater(ev.skill + '!', 'pet', 'tag'); plates(); }
+        await sleep(300); plates(); return;
       }
       if (ev.type === 'petHeal' || (ev.type === 'petSpecial' && ev.sp === 'renewal')) {   // a healer: green sparkles rise from your walker and from itself
         const big = ev.type === 'petSpecial';
@@ -692,7 +706,8 @@
       if (ps) { ps.lunge = 1; }
       WB.Sfx.play('hit_dagger'); await sleep(240);
       if (ev.dmg) hurtEnemy(ev.dmg, false, '#ffb347'); else floater('Miss', 'enemy', 'miss');
-      await sleep(320); return;
+      if (ev.skill) { await sleep(200); floater(ev.skill + '!', 'pet', 'tag'); WB.Sfx.play('hit_mace'); plates(); }
+      await sleep(320); plates(); return;
     }
     const acts = ['strike', 'throw', 'defend', 'spAttack', 'drain', 'potion', 'magic'];
     if (ev.who === 'hero' && acts.includes(ev.type)) await stepIn(hs, ev.type === 'strike' ? 26 : 12, ev.type === 'strike' ? 180 : 140);
@@ -852,6 +867,8 @@
         else if (ev.blocked) { await sleep(200); floater('No damage', 'hero', 'miss'); }   // the shield took all of it
         if (ev.petGuard && ps) { floater('Guarded!', 'pet', 'tag'); fx.push({ type: 'ring', x: view.px, y: g - 14, color: '#59e3ff', t: 0 }); WB.Sfx.play('shield_block'); }
         if (ev.pet && ps) { ps.flash = 0.5; shown.pet -= ev.pet; floater(hpText(-ev.pet), 'pet', 'dmg'); if (ev.petKO) setTimeout(() => floater('KO', 'pet', 'tag'), 250); plates(); }
+        if (ev.petCounter && ps) { await sleep(220); ps.lunge = 1; floater(st.pet.skill.name + '!', 'pet', 'tag'); WB.Sfx.play('hit_dagger'); await sleep(200); hurtEnemy(ev.petCounter, false, '#59e3ff'); }
+        if (ev.petSave) { await sleep(260); floater('Second Wind!', 'pet', 'tag'); WB.Sfx.play('potion'); fx.push({ type: 'ring', x: view.hx, y: hY(), color: '#6ee7a0', t: 0 }); healHero(ev.petSave); }
         if (ev.reversed) { await sleep(200); bolt('hero', 'enemy', '#59e3ff'); await sleep(260); floater('Reversed!', 'hero', 'tag'); hurtEnemy(ev.reversed, false, '#59e3ff'); }
         if (ev.spiked) { await sleep(200); bolt('hero', 'enemy', '#ff9a3d'); await sleep(260); floater('Thorns!', 'hero', 'tag'); hurtEnemy(ev.spiked, false, '#ff9a3d'); }
         if (ev.countered) { await sleep(200); bolt('hero', 'enemy', '#ff9a3d'); await sleep(260); hurtEnemy(ev.countered, false, '#ff9a3d'); }

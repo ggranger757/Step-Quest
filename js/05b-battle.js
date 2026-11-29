@@ -31,7 +31,7 @@
       hero: { hp: Math.max(1, s.hp), max: G.maxHp(), atk: D.heroAtk(s.level), def: D.heroDef(s.level), lvl: s.level, guard: 0, guardF: 0.5, fury: 0, furyMult: 1.5, defend: false, reflect: false, poison: 0, venom: 0, burn: 0, weak: 0, stun: 0,
         clone: 0, tome: 0, twice: 0, dodge: 0, blockUp: 0, harden: 0, spikes: 0, spikeF: 0, autoGuard: 0, riposte: false, defended: false },
       pet: pdef ? { id: pdef.id, name: pdef.name, hp: G.petHp(pdef.id), max: G.petMax(pdef.id), share: pdef.share + (G.perk('pet') ? 0.1 : 0), atk: pdef.atk || 0, verb: pdef.atkVerb,
-        role: pdef.role || 'guard', heal: pdef.heal || 0, healVerb: pdef.healVerb || '', block: pdef.block || 0, proj: pdef.proj || null, charge: 0, wall: 0, sp: D.petSpecial(pdef) } : null,   // pet roles: D.PET_ROLES
+        role: pdef.role || 'guard', heal: pdef.heal || 0, healVerb: pdef.healVerb || '', block: pdef.block || 0, proj: pdef.proj || null, charge: 0, wall: 0, sp: D.petSpecial(pdef), skill: D.petSkill(pdef), windUsed: false } : null,   // pet roles: D.PET_ROLES
       enemy: { id: enc.creature, sprite: enc.creature, name: D.CREATURES[enc.creature].name, boss: !!enc.boss, nemesis: !!enc.nemesis, rival: !!D.CREATURES[enc.creature].rival, ability: bd ? bd.ability : null, said: {}, wardF: bd && bd.ability === 'ward' ? 0.45 : 0.3, hp: cs.hp, max: cs.hp, atk: cs.atk, lvl: cs.lvl,
         poison: 0, burn: 0, bleed: 0, freeze: 0, stun: 0, weaken: 0, sunder: 0, drain: 0, brace: false, ward: false, charging: false, fled: 0,
         moves: D.CREATURE_MOVES[enc.creature] || D.CREATURE_MOVES.hyena },
@@ -374,6 +374,9 @@
       } else if ((pet.role === 'attack' || pet.role === 'shoot') && pet.atk) {
         const ev = { who: 'pet', type: pet.role === 'shoot' ? 'petShot' : 'petAttack', proj: pet.proj }; strikeEnemy(st, hit(h.atk * pet.atk), ev, pet.role === 'shoot' && pet.proj === 'orb');   // magic orbs pierce guards
         ev.text = pet.name + ' ' + pet.verb.toLowerCase() + ' ' + e.name + (ev.dmg ? ' for ' + ev.dmg + '.' : ', but misses.');
+        // its skill (3.10.14): a chance to put a status on the creature
+        const sk = pet.skill;
+        if (ev.dmg && e.hp > 0 && sk && sk.eff && Math.random() < sk.chance) { ev.skill = sk.name; ev.text += ' ' + sk.name + '!' + inflict(st, sk.eff); }
         events.push(ev);
       } else if (pet.role === 'heal' && hurt) {   // healers mend you and themselves
         const b0 = h.hp, p0 = pet.hp;
@@ -571,9 +574,14 @@
       if (guard) ev.petGuard = true;
       const take = Math.min(pet.hp, Math.round(dmg * (guard ? Math.max(0.7, pet.share) : pet.share)), ev.blocked ? dmg - 1 : dmg);
       if (take > 0) { pet.hp -= take; dmg -= take; ev.pet = take; if (pet.hp <= 0) { ev.petKO = true; pet.fell = true; } }
+      if (guard && take > 0 && e.hp > 0) { const back = Math.max(1, Math.round(take * 0.5)); e.hp = Math.max(0, e.hp - back); ev.petCounter = back; }   // 3.10.14: Counter
     }
     h.hp = Math.max(0, h.hp - dmg);
     ev.dmg = dmg;
+    // 3.10.14: a healer's Second Wind, once a fight, when this hit leaves you under 30%
+    if (pet && pet.hp > 0 && pet.role === 'heal' && !pet.windUsed && h.hp > 0 && h.hp < h.max * 0.3) {
+      pet.windUsed = true; const b0 = h.hp; h.hp = Math.min(h.max, h.hp + Math.round(h.max * 0.25)); ev.petSave = h.hp - b0;
+    }
     if (st.perks.has('thorns') && dmg > 0) { const t = Math.max(1, Math.round(dmg * 0.1)); e.hp = Math.max(0, e.hp - t); ev.thorns = t; }
     // the log line: who did what, then what it cost you (after your shield and pet)
     const lead = kind === 'special' ? (ev.combo ? ev.name + ' hits again.' : e.name + ' unleashes ' + ev.name + '!')
@@ -582,6 +590,7 @@
       : ' ' + (sh ? 'Your ' + sh.name + ' takes ' : 'Your guard takes ') + ev.soak + (quake ? ' (the quake is hard to block)' : '') + (dmg > 0 ? ' and you take ' + dmg + '.' : '. You take nothing.') + (ev.guardBreak ? ' Your ' + gn + ' breaks! No Defend for ' + D.SG_BREAK + ' turns.' : '');
     ev.text = lead + took +
       (ev.pet ? ' ' + pet.name + (ev.petGuard ? ' jumps in front and takes ' : ' takes ') + ev.pet + (ev.petKO ? ' and is knocked out!' : '.') : '') +
+      (ev.petCounter ? ' ' + pet.name + '’s ' + pet.skill.name + ' hits back for ' + ev.petCounter + '.' : '') + (ev.petSave ? ' ' + pet.name + '’s Second Wind: you +' + ev.petSave + ' HP!' : '') +
       (ev.reversed ? ' Your ' + (sh && sh.belt ? 'belt' : 'shield') + ' reverses ' + ev.reversed + ' back at it!' : '') + (ev.countered ? ' Spikes hit back for ' + ev.countered + '.' : '') + (ev.spiked ? ' Thorns on your ' + gn + ' throw back ' + ev.spiked + '.' : '') +
       (ev.mirrored ? ' The mirror throws back ' + ev.mirrored + '.' : '') + (ev.reap ? ' He smells weakness: +40% damage.' : '') + (ev.soul ? ' Soul Gem: halved.' : '') + (ev.thorns ? ' Thorns hit back for ' + ev.thorns + '.' : '') + (ev.worn ? ' ' + ev.worn : '');
     return ev;

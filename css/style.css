@@ -3991,3 +3991,20 @@ html.rm .pl-psp.ready .psp-pips i { animation: none; }
 .cw-bl { display: grid; gap: 4px; }
 .cw-v { width: 100%; }
 @media (max-width: 360px) { .cwheel { grid-template-columns: 1fr; justify-items: center; } .cw-side { width: 100%; } }
+
+/* 3.10.14: pet role, skill and special meter on the battle plate */
+.pl-pk { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: 'role sk' 'sp sp'; gap: 4px 6px; align-items: center; width: 100%; min-height: 24px; margin-top: 3px; padding: 2px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.pl-pk.ko { opacity: .55; }
+.pk-role { grid-area: role; font-size: 9px; letter-spacing: 1px; text-transform: uppercase; padding: 2px 5px; color: #0d0b1a; background: var(--cyan); font-weight: 700; }
+.pl-pk.r-attack .pk-role { background: #ffb347; } .pl-pk.r-shoot .pk-role { background: #f08bd8; } .pl-pk.r-heal .pk-role { background: #6ee7a0; } .pl-pk.r-guard .pk-role { background: #59e3ff; }
+.pk-sk { grid-area: sk; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pk-sp { grid-area: sp; display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 10px; white-space: nowrap; min-width: 0; }
+.pk-spn { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pk-spn::before { content: 'Special · '; opacity: .7; }
+.pk-pips { display: inline-flex; gap: 2px; }
+.pk-pips { gap: 3px; } .pk-pips i { width: 8px; height: 8px; background: var(--line); }
+.pk-pips i.on { background: #ffd34d; }
+.pk-sp.ready .pk-spn { color: #ffd34d; }
+.pk-sp.ready .pk-pips i { animation: pkpulse 1s ease-in-out infinite; }
+@keyframes pkpulse { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .pk-sp.ready .pk-pips i { animation: none; } }
