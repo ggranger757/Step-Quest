@@ -301,6 +301,7 @@
       </div>
       <button class="btn glass block map-cta" data-act="map" type="button">${WB.icon('map', 2)}<span>Open world map</span><small>${s.unlocked.length} / ${D.WORLDS.length} open</small></button>
       ${sensor}
+      <div id="tq-mini-host"></div>
       <div class="chips">${pend ? `<button class="chipbtn" data-act="pending" type="button">${WB.icon('flag', 2)}${pend} encounter${pend > 1 ? 's' : ''} waiting</button>` : ''}${daily ? `<button class="chipbtn cta" data-act="daily" type="button">${WB.icon('chest', 2)}Claim daily reward</button>` : ''}${G.battlesOpen() && WB.DuelUI ? `<button class="chipbtn" data-act="duel" type="button">${WB.icon('sword', 2)}Duel nearby</button>` : ''}</div>
       ${obj ? `<button class="objective pbox card" data-act="tasks" data-mt="${obj.tab || 'today'}" type="button">
         <span class="obj-head"><span class="lbl">Next objective</span><span class="obj-reward">${WB.esc(obj.t.reward ? G.rewardText(obj.t.reward) : '')}</span></span>
@@ -319,6 +320,7 @@
       </div>` : `<div class="next-unlock pbox card"><span class="lbl">Every world unlocked</span><div class="nu-line">Keep exploring for artifacts and rewards.</div></div>`}
     `);
     $('#first-steps').hidden = !(s.onboarded && s.totalSteps === 0 && st !== 'on');
+    if (WB.Territory) WB.Territory.mountMini($('#tq-mini-host'));   // 3.12.0: territory, part of walking
   };
   // the most useful single objective: an egg ready to hatch first, then the daily mission closest to done, then the warmest egg
   UI.objective = () => {
@@ -1092,7 +1094,7 @@
     const s = S(), sv = G.streakView();
     const span = [7, 14, 30].includes(s.settings.chartDays) ? s.settings.chartDays : 14;   // the chart's range: 7, 14 or 30 days
     const days = []; for (let i = span - 1; i >= 0; i--) { const k = WB.addDays(WB.dayKey(), -i); days.push([k, s.days[k] || 0]); }
-    const tab = ['settings', 'ach'].includes(UI.pfTab) ? UI.pfTab : 'overview';
+    const tab = ['settings', 'ach'].includes(UI.pfTab) || (UI.pfTab === 'ranks' && WB.LB && WB.LB.on()) ? UI.pfTab : 'overview';
     // tapping a bar shows that day's steps (defaults to today); the pick sticks while it is still inside the range
     const selDay = days.some((d) => d[0] === UI.chartSel) ? UI.chartSel : days[days.length - 1][0];
     const chartRead = (k, plain) => { const v = s.days[k] || 0, d = WB.parseDay(k).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }), t = k === WB.dayKey() ? 'Today · ' : ''; return plain ? t + d + ': ' + WB.fmt(v) + ' steps' : `<span class="cr-d">${WB.esc(t + d)}</span><b>${WB.fmt(v)} steps</b><span class="cr-s ${v >= s.settings.streakMin ? 'ok' : ''}">${v >= s.settings.streakMin ? 'Streak day' : WB.fmt(s.settings.streakMin) + '+ for a streak'}</span>`; };
@@ -1108,8 +1110,8 @@
     const st = WB.Steps.status;
     const pf = $('#scr-profile'); pf._html = null; pf.innerHTML = `<div class="scr-wrap">
       <div class="scr-head pf-head"><h1>Profile</h1></div>
-      <div class="seg pf-tabs" role="tablist" aria-label="Profile sections">${[['overview', 'Overview', 'user'], ['ach', 'Achievements', 'trophy', 'Awards'], ['settings', 'Settings', 'gear']].map(([id, l, ic, short]) => `<button type="button" role="tab" data-pftab="${id}" aria-selected="${tab === id}" aria-pressed="${tab === id}"${short ? ` aria-label="${l}"` : ''}>${WB.icon(ic, 2)}${short ? `<span class="l-long" aria-hidden="true">${l}</span><span class="l-short" aria-hidden="true">${short}</span>` : `<span>${l}</span>`}</button>`).join('')}</div>
-      ${tab === 'ach' ? `<p class="scr-note">Milestones that pay coins and XP. ${Object.keys(s.ach).length} of ${D.ACHIEVEMENTS.length} earned.</p>${UI.achList()}` : tab === 'overview' ? `
+      <div class="seg pf-tabs" role="tablist" aria-label="Profile sections">${[['overview', 'Overview', 'user'], ['ach', 'Achievements', 'trophy', 'Awards'], ...(WB.LB && WB.LB.on() ? [['ranks', 'Leaderboard', 'flag', 'Ranks']] : []), ['settings', 'Settings', 'gear']].map(([id, l, ic, short]) => `<button type="button" role="tab" data-pftab="${id}" aria-selected="${tab === id}" aria-pressed="${tab === id}"${short ? ` aria-label="${l}"` : ''}>${WB.icon(ic, 2)}${short ? `<span class="l-long" aria-hidden="true">${l}</span><span class="l-short" aria-hidden="true">${short}</span>` : `<span>${l}</span>`}</button>`).join('')}</div>
+      ${tab === 'ranks' ? '<div id="lb-root" class="lb"></div>' : tab === 'ach' ? `<p class="scr-note">Milestones that pay coins and XP. ${Object.keys(s.ach).length} of ${D.ACHIEVEMENTS.length} earned.</p>${UI.achList()}` : tab === 'overview' ? `
 
       <div class="hero pbox"><canvas width="144" height="144" id="pf-av"></canvas><div class="meta">
         <span class="title">${WB.esc(title())}</span>
@@ -1199,6 +1201,7 @@
     const sel = (id, k, num) => { const el = $(id); if (el) el.onchange = (e) => { s.settings[k] = num(e.target.value); WB.Save.queue(); G.after(); UI.renderProfile(); }; };
     WB.$$('[data-achf]', pf).forEach((b) => (b.onclick = () => { UI.achF = b.dataset.achf; WB.Sfx.play('tap'); const y = window.scrollY; UI.renderProfile(); window.scrollTo(0, y); }));
     WB.$$('[data-pftab]', pf).forEach((b) => (b.onclick = () => { UI.pfTab = b.dataset.pftab; WB.Sfx.play('tap'); UI.renderProfile(); window.scrollTo(0, 0); }));
+    if ($('#lb-root') && !$('#lb-root').childElementCount) WB.LB.render($('#lb-root'));   // Profile → Leaderboard (09b-leaderboard.js)
     WB.$$('.bcol[data-day]', pf).forEach((b) => (b.onclick = () => {
       UI.chartSel = b.dataset.day; WB.Sfx.play('tap');
       WB.$$('.bcol[data-day]', pf).forEach((x) => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
@@ -1396,7 +1399,6 @@
     const s = S();
     const changed = UI.set($('#scr-map'), `<div class="scr-wrap">
       <div class="scr-head"><h1>World map</h1><button class="btn ghost sm" type="button" data-act="back-world">Back to walking</button></div>
-      <button class="tq-entry pbox" type="button" data-act="territory"><span class="tq-entry-ic" aria-hidden="true"></span><span><b>Territory${WB.Territory && WB.Territory.walk() && WB.Territory.walk().on ? ' · walk in progress' : ''}</b><span class="lbl">Claim real streets by walking them. Rivals can take them back.</span></span><span aria-hidden="true">›</span></button>
       <div class="path">${D.WORLDS.map((w, i) => {
         const open = s.unlocked.includes(w.id), cur = s.world === w.id, pct = G.explorePct(w.id);
         const wp = G.worldProgress(w);

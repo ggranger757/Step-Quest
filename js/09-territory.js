@@ -117,6 +117,7 @@
     return r;
   }
   T.me = () => (auth && auth.id) || null;
+  T.api = api; T.signIn = signIn;   // shared with the leaderboard (09b-leaderboard.js)
   T.color = () => (D.isHex(S().terrColor) ? S().terrColor.toLowerCase() : '#59e3ff');
   T.name = () => (S().name || 'Walker').slice(0, 24);
   let profiled = '';
@@ -150,10 +151,10 @@
     const m = (r.headers.get('content-range') || '').match(/\/(\d+)/); return m ? +m[1] : 0;
   }
   // send the walk's cells; pays coins and XP for new cells and cells taken from rivals
-  T.send = async () => {
+  T.send = async (only) => {
     if (!walk) return null;
     await profile();
-    const list = Object.keys(walk.cells).map((k) => k.split(',').map(Number));
+    const keys = only || Object.keys(walk.cells), list = keys.map((k) => k.split(',').map(Number));
     let fresh = 0, stolen = 0, held = 0;
     for (let i = 0; i < list.length; i += 2500) {
       const part = list.slice(i, i + 2500);
@@ -166,7 +167,9 @@
     const xp = Math.max(0, Math.min(TD.DAY_XP - s.terr.xp, fresh * TD.PAY.cell[1] + stolen * TD.PAY.steal[1]));
     s.terr.coins += coins; s.terr.xp += xp; s.terr.held = held;
     const got = G.grant({ coins, xp });
-    walk = null; saveWalk(); WB.Save.queue(); WB.bus.emit('state');
+    keys.forEach((k) => delete walk.cells[k]);
+    if (!walk.on && !Object.keys(walk.cells).length) walk = null;
+    saveWalk(); WB.Save.queue(); WB.bus.emit('state');
     return { fresh, stolen, held, coins, xp, got };
   };
 
@@ -177,11 +180,17 @@
   const watch = () => {
     if (watchId != null || !navigator.geolocation) return;
     watchId = navigator.geolocation.watchPosition((pos) => {
-      const c = pos.coords; lastFix = { lat: c.latitude, lng: c.longitude, acc: c.accuracy, t: pos.timestamp || Date.now() };
+      const c = pos.coords; gpsErr = ''; lastFix = { lat: c.latitude, lng: c.longitude, acc: c.accuracy, t: pos.timestamp || Date.now() };
       const res = T.addFix(c.latitude, c.longitude, c.accuracy, lastFix.t);
-      if (open) { if (res === 'loop') { WB.Sfx.play('special_nova'); note('Loop closed! Everything inside is yours.'); } if (follow) centerOn(lastFix); panel(); draw(); }
-    }, (err) => { gpsErr = err.code === 1 ? 'Location is off for Step Quest. Allow it in your browser or phone settings.' : 'Can’t get your location right now.'; if (open) panel(); },
-    { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
+      if (res === 'loop') { WB.Sfx.play('special_nova'); if (open) note('Loop closed! Everything inside is yours.'); else WB.UI.toast({ kicker: 'Territory', title: 'Loop closed! Everything inside is yours.', icon: 'flag', tag: 'terr' }); }
+      if (open) { if (follow) centerOn(lastFix); panel(); }
+      draw(); if (T.auto()) maybeFlush();
+    }, (err) => {   // standing still can time out: that's not a problem once we've had a fix
+      if (err.code === 1) gpsErr = 'Location is off for Step Quest. Allow it in your browser or phone settings.';
+      else if (!lastFix) gpsErr = 'Can’t get your location yet. Try near a window or outdoors.';
+      else return;
+      if (open) panel(); WB.bus.emit('state');
+    }, { enableHighAccuracy: true, maximumAge: 2000 });
   };
   const unwatch = () => { if (watchId != null) navigator.geolocation.clearWatch(watchId); watchId = null; if (wake) { wake.release().catch(() => {}); wake = null; } };
   let gpsErr = '';
@@ -203,11 +212,20 @@
   const centerOn = (f) => { cx = lon2x(f.lng, z) * 256; cy = lat2y(f.lat, z) * 256; };
   const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`; };
   function draw() {
+    drawMini();
     if (!open || !cv) return;
     if (dirty) return; dirty = true;
     requestAnimationFrame(() => {
       dirty = false; if (!open) return;
+      paint(cv, cx, cy, z);
+      const sm = $('#tq-inview', root); if (sm) sm.textContent = inView();
+    });
+  }
+  // draws the map, territory, your path and you onto any canvas, centered on world pixel (cx, cy) at zoom z
+  function paint(cv, cx, cy, z) {
+    {
       const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+      if (!W || !H) return;
       if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
       const x = cv.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0);
       x.fillStyle = '#1b1830'; x.fillRect(0, 0, W, H);
@@ -246,8 +264,7 @@
         x.fillStyle = T.color(); x.strokeStyle = '#fff'; x.lineWidth = 3; x.beginPath(); x.arc(px, py, 7, 0, 7); x.fill(); x.stroke();
       }
       if (z < 15) { x.fillStyle = 'rgba(0,0,0,.6)'; x.fillRect(0, H / 2 - 18, W, 36); x.fillStyle = '#fff'; x.font = '14px sans-serif'; x.textAlign = 'center'; x.fillText('Zoom in to see territory', W / 2, H / 2 + 5); }
-      const sm = $('#tq-inview', root); if (sm) sm.textContent = inView();
-    });
+    }
   }
   function inView() {   // who holds the area on screen
     if (z < 15) return '';
@@ -293,6 +310,66 @@
     };
   }
 
+  // ---------- 3.12.0: claim as you walk (part of the World page, no start or finish) ----------
+  T.auto = () => !!S().terrAuto && T.ready();
+  let flushing = false, lastFlush = Date.now(), miniLoad = 0;
+  const pending = () => (walk ? Object.keys(walk.cells).length : 0);
+  // send what this walk has claimed so far; the path stays, so a loop can still close later
+  T.flush = async (quiet) => {
+    if (flushing || !walk || !pending()) return null;
+    flushing = true; lastFlush = Date.now();
+    const keys = Object.keys(walk.cells);
+    try {
+      const r = await T.send(keys);
+      if (!quiet && (r.fresh || r.stolen)) WB.UI.toast({ kicker: 'Territory', title: `+${WB.fmt(r.fresh + r.stolen)} cell${r.fresh + r.stolen === 1 ? '' : 's'}${r.stolen ? ' (' + WB.fmt(r.stolen) + ' taken from rivals)' : ''}${r.coins ? ' · +' + r.coins + ' coins' : ''}`, icon: 'flag', tag: 'terr' });
+      netErr = ''; held = r.held; return r;
+    } catch (e) { netErr = why(e); return null; } finally { flushing = false; if (open) panel(); drawMini(); }
+  };
+  const maybeFlush = () => { const n = pending(); if (n && (n >= 20 || Date.now() - lastFlush > 120000)) T.flush(); };
+  T.setAuto = (on) => {
+    S().terrAuto = !!on; WB.Save.queue();
+    if (on) {
+      if (!navigator.geolocation) { gpsErr = 'This browser can’t share your location.'; S().terrAuto = false; return; }
+      gpsErr = ''; if (!walk) { walk = newWalk(); saveWalk(); } else { walk.on = true; saveWalk(); }
+      watch(); keepAwake();
+    } else { unwatch(); if (walk) { walk.on = false; saveWalk(); } T.flush(true); }
+    if (open) panel(); WB.bus.emit('state');
+  };
+  // a long pause (30+ min without a fix) starts a fresh path, so a loop never joins two separate walks
+  const freshPath = () => { if (walk && walk.pts.length && Date.now() - walk.pts[walk.pts.length - 1][2] > 30 * 60e3) { walk.pts = []; walk.loopFrom = 0; walk.dist = 0; walk.started = Date.now(); saveWalk(); } };
+  window.addEventListener('load', () => setTimeout(() => { if (T.auto()) { freshPath(); T.setAuto(true); } }, 1500));
+  setInterval(() => { if (T.auto() && document.visibilityState === 'visible') maybeFlush(); }, 30e3);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && T.auto()) T.flush(true); });
+
+  // the card on the World page: a live mini-map around you, and the switch
+  let mini = null;
+  T.mountMini = (host) => {
+    if (!host) return;
+    if (!T.ready()) { host.innerHTML = ''; mini = null; return; }
+    const on = T.auto(), n = pending(), s = S(), today = s.terr && s.terr.day === WB.dayKey() ? s.terr : null;
+    const status = !on ? 'Off' : gpsErr ? 'No location' : flushing ? 'Claiming…' : lastFix ? 'Claiming as you walk' : 'Finding you…';
+    host.innerHTML = `<div class="tq-mini pbox card">
+      <div class="obj-head"><span class="lbl">Territory</span><span class="lbl ${on && !gpsErr ? 'tq-on' : ''}">${status}</span></div>
+      <button class="tq-mini-map" type="button" data-act="territory" aria-label="Open the territory map"><canvas></canvas>${!on ? '<span class="tq-mini-off">Streets you walk turn your color. Rivals can take them back.</span>' : ''}</button>
+      <div class="tq-mini-row"><span class="sd">${WB.esc(gpsErr || netErr || (on ? `${held == null ? '' : WB.fmt(held) + ' cells held · '}${n ? n + ' waiting to send' : 'all sent'}${today && today.coins ? ' · +' + today.coins + ' coins today' : ''}` : 'Uses GPS while Step Quest is open.'))}</span>
+      <button class="btn ${on ? 'ghost' : 'gold'} sm" type="button" data-tq-auto="${on ? 0 : 1}">${on ? 'Turn off' : 'Claim as I walk'}</button></div></div>`;
+    mini = host.querySelector('canvas');
+    host.querySelector('[data-tq-auto]').onclick = (e) => { e.stopPropagation(); WB.Sfx.play('tap'); T.setAuto(e.currentTarget.dataset.tqAuto === '1'); };
+    drawMini();
+    if (on && lastFix && Date.now() - miniLoad > 60e3) { miniLoad = Date.now(); const c = cellOf([lastFix.lat, lastFix.lng]); loadCells(c[0] - 12, c[1] - 8, c[0] + 12, c[1] + 8).then(drawMini).catch(() => {}); }
+    if (on && held == null) heldCount().then((h) => { held = h; }).catch(() => {});
+  };
+  let miniDirty = false;
+  function drawMini() {
+    if (!mini || !mini.isConnected || miniDirty) return; miniDirty = true;
+    requestAnimationFrame(() => {
+      miniDirty = false; if (!mini || !mini.isConnected) return;
+      const f = lastFix || (walk && walk.pts.length ? { lat: walk.pts[walk.pts.length - 1][0], lng: walk.pts[walk.pts.length - 1][1] } : null);
+      if (!f) { const x = mini.getContext('2d'); x.fillStyle = '#1b1830'; x.fillRect(0, 0, mini.width, mini.height); return; }
+      paint(mini, lon2x(f.lng, 17) * 256, lat2y(f.lat, 17) * 256, 17);
+    });
+  }
+
   // ---------- the screen ----------
   const note = (t) => { msg = t; clearTimeout(msgT); msgT = setTimeout(() => { msg = ''; if (open) panel(); }, 6000); if (open) panel(); };
   const sec = (ms) => { const m = Math.floor(ms / 60000); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min'; };
@@ -303,14 +380,12 @@
     const who = `<div class="tq-me"><span class="tq-sw" style="background:${T.color()}"></span><span><b>${WB.esc(T.name())}</b><span class="lbl">${held == null ? (T.ready() ? 'Territory' : '') : WB.fmt(held) + ' cell' + (held === 1 ? '' : 's') + ' held'}</span></span><button class="btn ghost sm" type="button" data-tq="color">Your color</button></div>`;
     const status = [gpsErr, netErr, msg].filter(Boolean).map((t) => `<p class="tq-msg" role="status">${WB.esc(t)}</p>`).join('');
     if (!T.ready()) { p.innerHTML = `<p class="tq-msg">Territory isn’t connected yet. It needs the Supabase project’s public key in js/09-territory.js.</p>`; return; }
-    p.innerHTML = who + status + (w && w.on ? `
-      <div class="tq-live"><div><b>${(w.dist / 1000).toFixed(2)}</b><span class="lbl">km</span></div><div><b>${WB.fmt(n)}</b><span class="lbl">cells</span></div><div><b>${w.loops}</b><span class="lbl">loops</span></div><div><b>${sec(Date.now() - w.started)}</b><span class="lbl">time</span></div></div>
-      ${w.fast ? `<p class="sd">${w.fast} stretch${w.fast > 1 ? 'es were' : ' was'} too fast to count (over ${TD.MAX_SPEED} m/s).</p>` : ''}
-      <div class="tq-acts"><button class="btn ghost" type="button" data-tq="cancel">Cancel walk</button><button class="btn gold" type="button" data-tq="finish" ${busy ? 'disabled' : ''}>${busy ? 'Claiming…' : n ? 'Finish & claim ' + WB.fmt(n) : 'Finish walk'}</button></div>
-      <p class="sd">Keep Step Quest open with the screen on. Walk a loop back to where it started to claim everything inside.</p>`
-      : w && n ? `<p class="tq-msg">${WB.fmt(n)} cells from your last walk haven’t been sent yet.</p><div class="tq-acts"><button class="btn ghost" type="button" data-tq="cancel">Discard</button><button class="btn gold" type="button" data-tq="finish" ${busy ? 'disabled' : ''}>${busy ? 'Claiming…' : 'Send claim'}</button></div>`
-      : `<button class="btn gold tq-go" type="button" data-tq="start">Start a territory walk</button>
-      <p class="sd">Streets you walk turn your color. Close a loop to claim everything inside it. Rivals can take your ground, and you can take theirs: new cells pay ${TD.PAY.cell[0]} coin, cells taken from rivals pay ${TD.PAY.steal[0]} (up to ${TD.DAY_COINS} coins a day).</p>`)
+    const on = T.auto();
+    p.innerHTML = who + status + `
+      <div class="tq-acts"><button class="btn ${on ? 'ghost' : 'gold'}" type="button" data-tq="auto">${on ? 'Stop claiming' : 'Claim as I walk'}</button><button class="btn ghost" type="button" data-tq="finish" ${busy || flushing || !n ? 'disabled' : ''}>${busy || flushing ? 'Sending…' : n ? 'Send ' + WB.fmt(n) + ' now' : 'All sent'}</button></div>
+      ${w && w.on ? `<div class="tq-live"><div><b>${(w.dist / 1000).toFixed(2)}</b><span class="lbl">km</span></div><div><b>${WB.fmt(n)}</b><span class="lbl">to send</span></div><div><b>${w.loops}</b><span class="lbl">loops</span></div><div><b>${sec(Date.now() - w.started)}</b><span class="lbl">this walk</span></div></div>` : ''}
+      ${w && w.fast ? `<p class="sd">${w.fast} stretch${w.fast > 1 ? 'es were' : ' was'} too fast to count (over ${TD.MAX_SPEED} m/s).</p>` : ''}
+      <p class="sd">${on ? 'Claiming while Step Quest is open: streets you walk turn your color and are sent every few minutes. Walk a loop back to where it started to claim everything inside.' : `Turn it on and just walk: streets turn your color, and loops claim everything inside. Rivals can take your ground, and you can take theirs. New cells pay ${TD.PAY.cell[0]} coin, cells taken from rivals pay ${TD.PAY.steal[0]} (up to ${TD.DAY_COINS} a day).`}</p>`
       + `<p class="lbl tq-inview" id="tq-inview">${WB.esc(cv ? inView() : '')}</p>`;
   }
   async function refresh() {
@@ -352,22 +427,12 @@
     if (a === 'close') T.close();
     else if (a === 'in') zoomBy(1); else if (a === 'out') zoomBy(-1);
     else if (a === 'me') { follow = true; if (lastFix) { z = Math.max(z, 16); centerOn(lastFix); draw(); loadSoon(); } else note('Waiting for your location…'); }
-    else if (a === 'start') {
-      if (!navigator.geolocation) { gpsErr = 'This browser can’t share your location.'; panel(); return; }
-      T.start(); follow = true; z = Math.max(z, 17); if (lastFix) centerOn(lastFix); panel(); draw();
-    } else if (a === 'cancel') {
-      if (walk && Object.keys(walk.cells).length && !confirm('Throw away this walk? Its cells won’t be claimed.')) return;
-      T.cancel(); panel(); draw();
-    } else if (a === 'finish') {
-      if (!walk) return;
-      walk.on = false; saveWalk(); unwatch();
-      if (!Object.keys(walk.cells).length) { walk = null; saveWalk(); note('Walk finished. No cells this time: try walking a bit further.'); return; }
+    else if (a === 'auto') { T.setAuto(!T.auto()); follow = true; if (lastFix) { z = Math.max(z, 17); centerOn(lastFix); } panel(); draw(); }
+    else if (a === 'finish') {
       busy = true; panel();
-      try {
-        const r = await T.send(); held = r.held;
-        note(`Claimed ${WB.fmt(r.fresh)} new cell${r.fresh === 1 ? '' : 's'}${r.stolen ? ' and took ' + WB.fmt(r.stolen) + ' from rivals' : ''}.${r.coins || r.xp ? ' +' + r.coins + ' coins, +' + r.xp + ' XP.' : ''}`);
-        WB.Sfx.play('claim'); loadSoon();
-      } catch (er) { netErr = why(er) + ' Your walk is saved: send it again when you’re back online.'; }
+      const r = await T.flush(true);
+      if (r) { note(`Claimed ${WB.fmt(r.fresh)} new cell${r.fresh === 1 ? '' : 's'}${r.stolen ? ' and took ' + WB.fmt(r.stolen) + ' from rivals' : ''}.${r.coins || r.xp ? ' +' + r.coins + ' coins, +' + r.xp + ' XP.' : ''}`); WB.Sfx.play('claim'); loadSoon(); }
+      else if (netErr) netErr += ' Your cells are saved and will be sent later.';
       busy = false; panel(); draw();
     } else if (a === 'color') {
       const host = $('.cwheel-host', root);
