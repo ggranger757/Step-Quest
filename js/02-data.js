@@ -486,12 +486,15 @@
     }
     return hs.map((v) => (v >>> 0).toString(16).padStart(8, '0')).join('');
   };
+  D.TM_DROP_END = 1796029693000;   // 3.16.2: end of the free Technomancer drop (UTC ms)
   D.LABS_TM = (() => {
     const KEY = 'stepquest.labs.tm', HASH = '07806b600a9c28fc6a496879b176d6ef0833ad0f0b08ea003d8d2aebb27a4d55';
     try {
       const q = new URLSearchParams(location.search).get('omnibox');
       if (q === 'off') localStorage.removeItem(KEY);
       else if (q && sha256(q) === HASH) { localStorage.setItem(KEY, '1'); D.LABS_TM_NEW = true; }
+      // 3.16.2: a five-minute free drop for everyone. Open the app before D.TM_DROP_END and they're yours to keep.
+      if (Date.now() < D.TM_DROP_END && localStorage.getItem(KEY) !== '1') { localStorage.setItem(KEY, '1'); D.LABS_TM_NEW = true; }
       if (q != null) history.replaceState(null, '', location.pathname + location.hash);   // the code never stays in the address bar
       return localStorage.getItem(KEY) === '1';
     } catch (e) { return false; }

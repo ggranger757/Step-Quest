@@ -187,7 +187,7 @@
     if (D.LABS_TM) {
       let added = 0; D.TECHNOMANCERS.forEach((id) => { if (!s.owned.avatars.includes(id)) { s.owned.avatars.push(id); added++; } });
       if (added) WB.Save.queue();
-      if (D.LABS_TM_NEW) WB.UI.toast({ kicker: 'Children of Zyxth', title: 'The Technomancers are unlocked on this phone. Pick one in the Shop’s walkers.', icon: 'spark' });
+      if (D.LABS_TM_NEW) WB.UI.toast({ kicker: 'Children of Zyxth', title: 'The four Technomancers are yours, free. Pick one in the Shop’s walkers.', icon: 'spark' });
     } else if (D.TECHNOMANCERS.includes(s.avatar)) { s.avatar = 'adventurer'; WB.Save.queue(); }   // turned off: back to a normal walker
   }, 1200));
 })();
