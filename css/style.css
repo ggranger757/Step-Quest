@@ -4206,3 +4206,21 @@ html.tq-open { overflow: hidden; }
 .om-cost b { font-size: 15px; color: #ff9bd0; }
 .om-cost small { font-size: 10px; color: #b8b0d8; white-space: nowrap; }
 .om-ab.oc .om-cost b { color: #ff6b5b; }
+
+/* 3.16.4 Field guide: no light text or light graphics on the parchment. Colors built for the dark themes get ink tones here. */
+:root[data-theme="light"] .aw-n b,
+:root[data-theme="light"] .hud-chip.streak b,
+:root[data-theme="light"] .kc-big, :root[data-theme="light"] .kc-food b, :root[data-theme="light"] .kcalline .kc-n b,
+:root[data-theme="light"] .tour-art .ta-big { color: #92300F; }
+:root[data-theme="light"] .lb-on.yes, :root[data-theme="light"] .tq-mini .tq-on,
+:root[data-theme="light"] .next-unlock .nu-req .ok { color: var(--ok); }
+:root[data-theme="light"] .lb-pod.p1 .lb-step i { color: #7A5A00; }
+:root[data-theme="light"] .lb-pod.p2 .lb-step i { color: #3F4A5C; }
+:root[data-theme="light"] .reward-pill.hurt { color: var(--danger); }
+:root[data-theme="light"] .wk-warn { color: #7A1F5C; }
+/* pale pixel icons get a crisp ink outline so none of them wash out on the tan; the nav's resting icons stay at full strength */
+:root[data-theme="light"] .tabs button .ic { opacity: 1; }
+:root[data-theme="light"] :not(.battle) > .px-icon, :root[data-theme="light"] .tabs .px-icon {
+  filter: drop-shadow(1px 0 0 #17110A) drop-shadow(-1px 0 0 #17110A) drop-shadow(0 1px 0 #17110A) drop-shadow(0 -1px 0 #17110A);
+}
+:root[data-theme="light"] .shd:not(.on) .px-icon { filter: grayscale(1) drop-shadow(1px 0 0 #17110A) drop-shadow(-1px 0 0 #17110A) drop-shadow(0 1px 0 #17110A) drop-shadow(0 -1px 0 #17110A); }

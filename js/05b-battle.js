@@ -386,6 +386,14 @@
       const he = events.filter((x) => x.who === 'hero' && x.dmg > 0).pop();
       if (he) st.heroLast = { dmg: he.dmg, name: move === 'strike' ? st.melee.name : move === 'throw' ? st.weapon.name : st.special.name };
     }
+    // 3.16.4: a Nanomancer's forged construct attacks alongside you
+    if (h.construct && h.construct.n > 0 && e.hp > 0 && !(e.banished > 0) && ['strike', 'throw', 'special', 'defend', 'potion', 'omni'].includes(move)) {
+      const cev = { who: 'hero', type: 'construct' }; strikeEnemy(st, hit(h.atk * 0.5), cev);
+      cev.text = 'Your nano construct ' + (cev.dmg ? 'slashes ' + e.name + ' for ' + cev.dmg + '.' : 'swipes and misses.');
+      if (--h.construct.n <= 0) { h.construct = null; cev.gone = true; cev.text += ' It crumbles back into nanobots.'; }
+      events.push(cev);
+      if (e.hp <= 0) return win(st, events);
+    }
     // your pet acts after your move: attackers dart in, shooters fire, healers heal you (guardians act when you're hit)
     const pet = st.pet;
     if (pet && pet.hp > 0 && e.hp > 0 && !(e.banished > 0) && ['strike', 'throw', 'special', 'defend', 'potion', 'omni'].includes(move)) {
@@ -443,7 +451,7 @@
       events.push({ who: 'enemy', type: 'eflee', ok, text: ok ? e.name + ' turns tail and runs away!' : e.name + ' tries to run, but you cut it off!' });
       if (ok) { if (nextFoe(st, events)) return endRound(st, events); st.over = true; st.result = 'escaped'; return finish(events); }
     }
-    else if (e.confused > 0 && (e.confused--, Math.random() < 0.6)) {   // 3.16.0: lost in a Reality Veil
+    else if (e.confused > 0 && (e.confused--, Math.random() < 0.5)) {   // 3.16.0: lost in a Reality Veil
       if (Math.random() < 0.3) { const d = Math.max(1, Math.round(e.atk * 0.5)); e.hp = Math.max(0, e.hp - d); events.push({ who: 'enemy', type: 'confusedHit', dmg: d, text: e.name + ' lashes out at an illusion and hits itself for ' + d + '!' }); }
       else events.push({ who: 'enemy', type: 'miss', confused: true, text: e.name + ' swings at a phantom inside the veil and misses.' });
     }
@@ -570,6 +578,7 @@
     const lead0 = kind === 'special' ? (combo ? ev.name + ' hits again.' : e.name + ' unleashes ' + ev.name + '!') : kind === 'magic' ? e.name + ' uses ' + ev.name + '.' : e.name + ' attacks.';
     if (h.dodge > 0) { h.dodge--; ev.dmg = 0; ev.dodged = true; ev.text = lead0 + ' Lucky Clover: you dodge it!'; return ev; }
     // 3.16.0: OmniBox defences: a chance to slip the hit (Temporal Lag, camouflage, Levitate...), and Redirect
+    if (h.nshield > 0) { h.nshield = 0; ev.dmg = 0; ev.dodged = true; ev.evaded = 'Nano Shield'; ev.nshield = true; ev.text = lead0 + ' Your nano shield takes the whole hit and breaks apart into nanobots.'; return ev; }   // 3.16.4: Forge's shield
     if (h.evade && h.evade.n > 0) { const E = h.evade; E.n--; if (!E.n) h.evade = null; if (Math.random() < E.p) { ev.dmg = 0; ev.dodged = true; ev.evaded = E.why; ev.text = lead0 + ' ' + E.why + ': it misses you!'; return ev; } }
     if (h.redirect) {
       h.redirect = false;
@@ -681,7 +690,7 @@
   }
   function lose(st, events) {
     if (st.hero.anchor) {   // 3.16.0: a Voidwalker's Anchor Point pulls you back
-      st.hero.anchor = false; st.hero.hp = Math.max(1, Math.round(st.hero.max * 0.3));
+      st.hero.anchor = false; st.hero.hp = Math.max(1, Math.round(st.hero.max * 0.2));
       events.push({ who: 'hero', type: 'anchor', heal: st.hero.hp, text: 'Anchor Point! Foldspeak yanks you back through a portal with ' + st.hero.hp + ' HP.' });
       return finish(events);
     }

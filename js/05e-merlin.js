@@ -116,7 +116,8 @@
     m.facts.push(i);
     return D.HISTORY[i];
   }
-  // answer the question: the egg hatches either way. Returns { right, answer, reward, granted, fact, egg, item }
+  // answer the question. 3.16.4: right = it hatches with its reward; wrong = the egg is lost (no reward, no collection color).
+  // Returns { right, lost, answer, reward, granted, fact, egg, item }
   let hatching = false;
   G.hatch = (nid, pick) => {
     if (hatching) return null;   // a double tap can't hatch twice
@@ -128,8 +129,9 @@
       let item = null;
       if (right && e.hoard) { const it = hoardItem(); if (it) { reward[it[0]] = it[1]; item = it; } else reward.coins += 200; }
       m.nest = m.nest.filter((x) => x !== r);
-      m.hatched++; m.taken++; if (right) m.right++;
       const fact = nextFact();
+      if (!right) { m.taken++; G.after(); return { right: false, lost: true, answer: qz.options[qz.answer], reward: {}, granted: [], fact, egg: r.egg, art: G.eggArt(r) }; }
+      m.hatched++; m.taken++; m.right++;
       m.kinds[r.egg] = (m.kinds[r.egg] || 0) + 1;
       const art = G.eggArt(r), newColor = !m.colors.includes(art);
       if (newColor) m.colors.push(art);   // an egg (or elemental color) you hadn't hatched yet joins the Egg collection

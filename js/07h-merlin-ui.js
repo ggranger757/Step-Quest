@@ -45,7 +45,7 @@
         <ul class="m-lock-list pbox card">
           <li>${WB.eggImg('frost', 24, 'still')}<span><b>Collect</b><small>Merlin gives a free egg daily. Others turn up on the road and after battles. The nest holds ${D.NEST_MAX}.</small></span></li>
           <li>${WB.icon('steps', 2)}<span><b>Walk</b><small>Every step warms all your eggs. Rarer eggs need more steps.</small></span></li>
-          <li>${WB.icon('cap', 2)}<span><b>Hatch</b><small>Tap Hatch when the bar is full and answer Merlin’s question. Right answer: +${Math.round((D.QUIZ_BONUS - 1) * 100)}% coins and XP. Every hatch pays coins, XP, a potion and a History Note.</small></span></li>
+          <li>${WB.icon('cap', 2)}<span><b>Hatch</b><small>Tap Hatch when the bar is full and answer Merlin’s question. Right answer: it hatches with +${Math.round((D.QUIZ_BONUS - 1) * 100)}% coins and XP, a potion and a History Note. Wrong answer: the egg is lost.</small></span></li>
         </ul>
       </details>`;
   };
@@ -64,13 +64,13 @@
         <div class="hatch-top"><canvas class="mer-face" width="64" height="64" aria-hidden="true"></canvas><p class="hatch-say">${esc(WB.pick(D.MERLIN_HATCH))}</p></div>
         <p class="dq">${esc(qz.q)}</p>
         <div class="choices quiz">${qz.options.map((o, i) => `<button class="btn ghost" type="button" data-ans="${i}">${esc(o)}</button>`).join('')}</div>
-        <p class="fine">Right: +${Math.round((D.QUIZ_BONUS - 1) * 100)}% reward${e.hoard ? ' and a new weapon' : ''}. Hatches either way.</p>
+        <p class="fine">Right: it hatches with +${Math.round((D.QUIZ_BONUS - 1) * 100)}% reward${e.hoard ? ' and a new weapon' : ''}. Wrong: the egg is lost.</p>
       </div>`, (root) => {
       WB.paintThumb(root.querySelector('.mer-face'), { kind: 'npc', id: 'merlin' });
       root.querySelectorAll('[data-ans]').forEach((b) => (b.onclick = () => {
         const res = G.hatch(nid, +b.dataset.ans); if (!res) return;
         root.querySelectorAll('[data-ans]').forEach((x, i) => { x.disabled = true; x.classList.toggle('right', i === qz.answer); x.classList.toggle('wrong', i === +b.dataset.ans && !res.right); });
-        WB.Sfx.play(res.right ? 'level' : 'tap');
+        if (res.right) WB.Sfx.play('level'); else { try { WB.Bgm.stop(); } catch (x) {} WB.Sfx.play('lose'); }
         setTimeout(() => reveal(res), 900);
       }));
     });
@@ -78,17 +78,17 @@
   function reveal(res) {
     const e = D.eggById[res.egg];
     UI.sheet(`<div class="hatch done" data-npc="merlin">
-        <span class="lbl">${esc(e.name)} hatched</span>
+        <span class="lbl">${esc(e.name)} ${res.lost ? 'lost' : 'hatched'}</span>
         <h3 id="sheet-title">${res.right ? 'Correct!' : 'Not quite'}</h3>
         <div class="hatch-top"><canvas class="mer-face" width="64" height="64" aria-hidden="true"></canvas><p class="hatch-say">${esc(WB.pick(res.right ? D.MERLIN_RIGHT : D.MERLIN_WRONG))}${res.right ? '' : ` The answer was <b>${esc(res.answer)}</b>.`}</p></div>
-        <div class="hatched">${WB.eggImg(res.art || res.egg, 56)}${res.newColor ? `<span class="lbl new-color">${D.EGG_CLASSIC.includes(res.art) ? 'New egg' : 'New color'} · ${G.merlin().colors.length} / ${D.EGG_COLLECTION}</span>` : ''}</div>
+        ${res.lost ? `<div class="hatched lost">${WB.eggImg(res.art || res.egg, 56)}<span class="lbl">The egg crumbles to dust. No reward this time.</span></div>` : `<div class="hatched">${WB.eggImg(res.art || res.egg, 56)}${res.newColor ? `<span class="lbl new-color">${D.EGG_CLASSIC.includes(res.art) ? 'New egg' : 'New color'} · ${G.merlin().colors.length} / ${D.EGG_COLLECTION}</span>` : ''}</div>`}
         <div class="pbox card history"><span class="lbl">${WB.icon('note', 1)} Merlin’s History Note</span><p>${esc(res.fact)}</p></div>
-        <div class="outcome">${UI.pills(res.granted)}</div>
-        <button class="btn gold block" type="button" data-close data-autofocus>Collect</button>
+        ${res.lost ? '' : `<div class="outcome">${UI.pills(res.granted)}</div>`}
+        <button class="btn ${res.lost ? 'ghost' : 'gold'} block" type="button" data-close data-autofocus>${res.lost ? 'Close' : 'Collect'}</button>
       </div>`, (root) => {
       root.querySelectorAll('.mer-face').forEach((c) => WB.paintThumb(c, { kind: 'npc', id: 'merlin' }));
     });
-    WB.Celebrate.fire('merlin', { title: e.name }, res.right ? 120 : 60);
+    if (!res.lost) WB.Celebrate.fire('merlin', { title: e.name }, 120);
     UI.updateHud(); UI.render();
   }
 

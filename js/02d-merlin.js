@@ -49,7 +49,7 @@
   ];
   D.MERLIN_HATCH = ['“Hoo! It’s hatching. But first, a question for your mind.”', '“A crack! Before it opens, let’s see what you know.”', '“Look at that. Answer me this and the egg is yours to open.”'];
   D.MERLIN_RIGHT = ['“Correct! A sharp mind and strong legs.”', '“Hoo! Right you are.”', '“Splendid. The egg glows brighter for it.”', '“Exactly so. I knew you’d know.”'];
-  D.MERLIN_WRONG = ['“Not quite. No shame in it: now you know.”', '“Hoo. Close, but no. Remember it for next time.”', '“A miss. The egg doesn’t mind, and neither do I.”'];
+  D.MERLIN_WRONG = ['“Not quite. The egg didn’t make it, I’m afraid.”', '“Hoo. Close, but no. That one’s lost. Remember it for next time.”', '“A miss, and the shell goes dark. Better luck with the next.”'];
   D.MERLIN_DECLINE = ['“Another day, then. I’ll find you.”', '“Rest those legs. I’ll be back.”', '“Hoo. Not everyone is ready. Yet.”'];
 
   // ---------- Merlin's History Notes: one after every hatch, never repeated until you've read them all ----------

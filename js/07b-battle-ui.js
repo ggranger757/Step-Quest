@@ -261,10 +261,29 @@
       ease(hs, dt);
       const sz = hsh.fs * hsh.scale, f = Math.min(hsh.n - 1, Math.floor(hs.f)), dx = view.hx - sz / 2 + hs.adv - Math.round(Math.pow(Math.min(1, hs.enter), 2) * view.W * 0.5), dy = g - sz + hsh.scale;
       if (st && st.hero.clone > 0) {   // the Illusion Ring's copy, a step behind and shimmering
-        ctx.globalAlpha = 0.38 + 0.12 * Math.sin(t * 6);
+        ctx.globalAlpha = 0.86 + 0.1 * Math.sin(t * 6);   // 3.16.4: a true copy of you, same colors, just a faint shimmer
         WB.drawFrame(ctx, WB.recolor(himg, hsh.path, s.skin), hsh, f, dx - 22, dy, hsh.scale);
+        if (st.hero.clone > 1) WB.drawFrame(ctx, WB.recolor(himg, hsh.path, s.skin), hsh, f, dx + 22, dy, hsh.scale);
       }
       let homeA = 1;
+      if (hs.phase) {   // 3.16.4 Phase: dissolve, stream through the creature, re-form on its far side, then back home
+        const k = (performance.now() - hs.phase.t0) / 1000 / PHASE_T, psh = WB.sheet('av', s.avatar, 'phase'), pimg = WB.recolor(himg, psh.path, s.skin), psz = psh.fs * psh.scale;
+        if (k >= 1) hs.phase = null;
+        else {
+          homeA = 0;
+          const fx0 = view.hx - psz / 2, far = view.ex + 46 - psz / 2, gy = g - psz + psh.scale;
+          // [x, frame, flip]: frames 0-3 dissolve, 4-7 a nanobot stream, 8-11 re-form
+          let x, fr, flip = false;
+          if (k < 0.14) { x = fx0; fr = Math.floor(k / 0.14 * 4); }
+          else if (k < 0.34) { const q = (k - 0.14) / 0.2; x = WB.lerp(fx0, far, q); fr = 4 + Math.floor(q * 8) % 4; if (!reducedFx && Math.random() < 0.7) fx.push({ type: 'spark', x: x + psz / 2, y: gy + psz * 0.6 + Math.random() * 20 - 10, vx: -30, vy: -10 + Math.random() * 20, life: 0.35, t: 0, color: '#ff4fd8', size: 2 }); }
+          else if (k < 0.52) { x = far; fr = 8 + Math.min(3, Math.floor((k - 0.34) / 0.18 * 4)); flip = true; }
+          else if (k < 0.64) { x = far; fr = 3 - Math.min(3, Math.floor((k - 0.52) / 0.12 * 4)); flip = true; }
+          else if (k < 0.8) { x = fx0; fr = 4 + Math.floor(k * 40) % 4; }
+          else { x = fx0; fr = 8 + Math.min(3, Math.floor((k - 0.8) / 0.2 * 4)); }
+          const lx = x, lfr = fr, lflip = flip;
+          lateHero = () => { ctx.globalAlpha = 1; WB.drawFrame(ctx, pimg, psh, lfr, lx, gy, psh.scale, lflip); };
+        }
+      }
       if (hs.drop) {   // 3.16.3 Tumbling: out through a portal, down on top of the creature, blink back home
         const k = (performance.now() - hs.drop.t0) / 1000 / DROP_T;   // wall clock, so the landing matches the hit
         if (k >= 1) hs.drop = null;
@@ -282,6 +301,8 @@
           };
         }
       }
+      if (st && hs.nshield) drawNanoShield(view.hx + 22, g - 30, t);   // UI-side flags: the engine may already have used them up this round
+      if (st && (hs.consOn || hs.cons)) drawConstruct(view.hx + 30 + (hs.cons ? hs.cons.dx || 0 : 0), g - 6, t, hs.cons);
       ctx.globalAlpha = (hs.anim === 'down' ? 0.6 : 1) * homeA;
       WB.drawFrame(ctx, WB.recolor(himg, hsh.path, s.skin), hsh, f, dx, dy, hsh.scale);
       if (st && st.hero.defend && st.shield) {   // shield (or belt) raised in front while defending
@@ -528,7 +549,7 @@
           const cost = B.omniCost(st, ab), oc = B.omniOverclock(st, ab), err = B.omniErr(st, ab), why = B.omniWhy(st, ab);
           const risk = om.glitch ? '??' : Math.round(err * 100) + '%';
           return `<button class="btn ghost om-ab ${oc ? 'oc' : ''}" type="button" data-b="omni:${ab.id}" ${WB.UI.off(why)} aria-label="${WB.esc(ab.name)}: ${WB.esc(ab.tag)}. Costs ${cost} anima${oc ? ', overclocking ' + oc + ' HP' : ''}. Error risk ${om.glitch ? 'unknown' : risk}.">
-            <span class="bt"><span>${WB.esc(ab.name)}</span><small>${WB.esc(ab.tag)}</small></span>
+            <span class="bt"><span>${WB.esc(ab.name)}</span><small>${WB.esc(ab.tagOf ? ab.tagOf(st) : ab.tag)}</small></span>
             <span class="om-cost"><b>${oc ? '−' + oc + ' HP' : cost}</b><small>${oc ? 'overclock' : 'anima'} · ${risk} err</small></span></button>`;
         }).join('') + `<button class="btn ghost back" type="button" data-b="back">Back</button>`;
     } else if (mode === 'items') {
@@ -646,12 +667,45 @@
   let veilScene = 0;
   const veilSuffix = () => (veilScene ? '_s' + veilScene : '');
   const veilNext = () => { let n = 0; try { n = (+localStorage.getItem('stepquest.veil.n') || 0) + 1; localStorage.setItem('stepquest.veil.n', n); } catch (e) { n = veilScene + 1; } veilScene = n % 5; };
+  const PHASE_T = 2.2;   // Phase's trip through the creature, seconds
+  const NANO = { hi: '#ffc2f0', mid: '#ff4fd8', lo: '#c21e9e', dk: '#6e0f5a' };
+  // Forge's hex shield, floating in front of you
+  function drawNanoShield(x, y, t) {
+    const R = 13 + Math.sin(t * 4) * 0.8;
+    ctx.save(); ctx.translate(Math.round(x), Math.round(y));
+    ctx.globalAlpha = 0.28; ctx.fillStyle = NANO.mid; ctx.beginPath();
+    for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + i * Math.PI / 3; ctx[i ? 'lineTo' : 'moveTo'](Math.cos(a) * R * 0.75, Math.sin(a) * R); } ctx.closePath(); ctx.fill();
+    ctx.globalAlpha = 1; ctx.strokeStyle = NANO.mid; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = NANO.hi; for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + i * Math.PI / 3; ctx.fillRect(Math.round(Math.cos(a) * R * 0.75) - 1, Math.round(Math.sin(a) * R) - 1, 2, 2); }
+    ctx.fillStyle = NANO.hi; ctx.globalAlpha = 0.6 + 0.4 * Math.sin(t * 7); ctx.fillRect(-1, -6, 2, 12); ctx.fillRect(-4, -1, 8, 2);
+    ctx.restore();
+  }
+  // Forge's construct: a little magenta nanobot strider that fights beside you
+  function drawConstruct(x, y, t, cons) {
+    const fade = cons && cons.gone ? Math.max(0, 1 - (performance.now() - cons.gone) / 500) : 1;
+    if (fade <= 0) { if (cons && cons.gone) sprites.hero.cons = null; return; }
+    const bob = Math.round(Math.sin(t * 5) * 1.5), X = Math.round(x), Y = Math.round(y);
+    ctx.save(); ctx.globalAlpha = fade;
+    ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(X - 9, Y + 4, 18, 2);
+    const step = Math.floor(t * 8) % 2;
+    ctx.fillStyle = NANO.lo;   // legs
+    [[-8, step], [-3, 1 - step], [3, step], [8, 1 - step]].forEach(([lx, s2]) => { ctx.fillRect(X + lx, Y - 6 + bob, 2, 8 + s2); });
+    ctx.fillStyle = NANO.dk; ctx.fillRect(X - 10, Y - 15 + bob, 20, 10);   // body
+    ctx.fillStyle = NANO.mid; ctx.fillRect(X - 9, Y - 14 + bob, 18, 8);
+    ctx.fillStyle = NANO.hi; ctx.fillRect(X - 7, Y - 13 + bob, 10, 2);
+    ctx.fillStyle = NANO.dk; ctx.fillRect(X + 6, Y - 19 + bob, 8, 7);   // head
+    ctx.fillStyle = NANO.mid; ctx.fillRect(X + 7, Y - 18 + bob, 6, 5);
+    ctx.fillStyle = Math.floor(t * 3) % 4 ? '#ffffff' : NANO.hi; ctx.fillRect(X + 11, Y - 17 + bob, 2, 2);   // eye
+    ctx.fillStyle = NANO.hi; ctx.fillRect(X + 14, Y - 14 + bob, 5, 1); ctx.fillRect(X + 18, Y - 15 + bob, 1, 3);   // blade arm
+    if (!reducedFx && Math.random() < 0.25) fx.push({ type: 'spark', x: X - 10 + Math.random() * 20, y: Y - 16 + bob, vx: 0, vy: -14, life: 0.4, t: 0, color: NANO.mid, size: 1 });
+    ctx.restore();
+  }
   const DROP_T = 1.6;   // Tumbling's drop, seconds
   const OMNI_SFX = { stutter_field: 'spell_frost', temporal_lag: 'spell_cast', time_stitch: 'equip', second_wind: 'potion', reality_veil: 'spell_void', neural_hotwire: 'status_stun', echostep: 'spell_cast', dreamwalk: 'special_drain', psylink: 'spell_cast',
     nano_swarm: 'status_poison', air_walk: 'special_nova', forge: 'equip', reactive_camouflage: 'spell_cast', scout_hive: 'spell_cast', phase: 'spell_void', bio_fusion: 'special_nova', levitate: 'spell_cast',
     tumbling: 'spell_void', portal_slice: 'special_nova', redirect: 'spell_void', gate_shotgun: 'special_raid', portal_summon: 'spell_void', portal_cache: 'buy', anchor_point: 'spell_void', void_gate: 'spell_void' };
   const OMNI_COL = { chronomancer: '#ff4fa8', holoillusionist: '#7fd8ff', nanomancer: '#ff6bd5', voidwalker: '#ff4fa8' };
-  const OMNI_TAG = { temporal_lag: 'Sure crit', stutter_field: 'Frozen 2 turns', time_stitch: 'Turn undone', second_wind: 'Rewound', reality_veil: 'Confused 3 turns', neural_hotwire: 'Stunned', echostep: 'Doubles', dreamwalk: 'Weakened',
+  const OMNI_TAG = { temporal_lag: 'Sure crit', stutter_field: 'Frozen', time_stitch: 'Turn undone', second_wind: 'Rewound', reality_veil: 'Confused 2 turns', neural_hotwire: 'Stunned', echostep: 'Doubles', dreamwalk: 'Weakened',
     nano_swarm: 'Swarmed', air_walk: '50% miss', forge: 'Blade ×3', reactive_camouflage: 'Camouflaged', scout_hive: 'Weak points', phase: 'Phased', bio_fusion: 'Fused', levitate: 'Floating',
     tumbling: 'Blink', redirect: 'Portal set', portal_summon: '', anchor_point: 'Anchored', gate_shotgun: '', portal_slice: '', portal_cache: '', psylink: 'Linked', void_gate: 'Escaped' };
   const OMNI_ON_ME = { temporal_lag: 1, time_stitch: 1, second_wind: 1, echostep: 1, air_walk: 1, forge: 1, reactive_camouflage: 1, phase: 1, bio_fusion: 1, levitate: 1, tumbling: 1, redirect: 1, anchor_point: 1, psylink: 1, void_gate: 1 };
@@ -771,6 +825,14 @@
     const back = ev.mob !== undefined && sprites.foes && sprites.foes[ev.mob] && !sprites.foes[ev.mob].gone ? sprites.foes[ev.mob] : null;   // a mob member waiting behind
     const es = back || sprites.enemy;
     log(ev.text || '');
+    if (ev.type === 'construct') {   // 3.16.4: the Forge construct lunges at the creature
+      const c = hs.cons = { dx: 0 }; const reach = view.ex - view.hx - 52;
+      for (let i = 0; i <= 6; i++) { c.dx = reach * Math.sin(i / 6 * Math.PI / 2); await sleep(25); }
+      WB.Sfx.play('hit_dagger'); hurtEnemy(ev.dmg, false, NANO.mid);
+      for (let i = 6; i >= 0; i--) { c.dx = reach * Math.sin(i / 6 * Math.PI / 2); await sleep(30); }
+      if (ev.gone) { hs.consOn = false; c.gone = performance.now(); burst(view.hx + 30, g - 12, NANO.mid, 14); } else hs.cons = null;
+      await sleep(200); return;
+    }
     if (ev.who === 'pet') {
       const py = Math.round(((view.petTop || g - 20) + g) / 2);
       if (ev.type === 'petShot') {   // a shooter fires a pixel projectile
@@ -883,7 +945,11 @@
         const av = WB.ASSETS.avatars[S().avatar] || {}, an = (av.anims || {})[ev.anim] || { n: 12, fps: 12 };
         const dur = Math.min(1700, Math.max(700, an.n / (an.fps || 12) * 1000));
         if (ev.ab === 'reality_veil' && !ev.err) veilNext();
-        hs.anim = ev.ab === 'reality_veil' && !ev.err ? ev.anim + veilSuffix() : ev.anim; hs.once = true; hs.f = 0; hs.melee = false;
+        hs.anim = ev.ab === 'reality_veil' && !ev.err ? ev.anim + veilSuffix() : ev.forgeKind && ev.forgeKind !== 'blade' ? 'forge_raise' : ev.anim; hs.once = true; hs.f = 0; hs.melee = false;
+        if (ev.phase) hs.phase = { t0: performance.now() };
+        if (ev.forgeKind === 'shield' || ev.forgeKind === 'construct') { burst(view.hx + 26, g - 22, NANO.mid, 16); fx.push({ type: 'ring', x: view.hx + 26, y: g - 22, color: NANO.mid, t: 0 }); }
+        if (ev.forgeKind === 'shield' && !ev.err) hs.nshield = true;
+        if (ev.forgeKind === 'construct') { hs.cons = null; hs.consOn = true; }
         if (ev.drop) {   // Tumbling: through a portal at home, out of one above the creature
           hs.drop = { t0: performance.now() }; fx.push({ type: 'ring', x: view.hx, y: hY(), color: '#c58bff', t: 0 });
           fx.push({ type: 'ring', x: view.ex, y: (view.enemyTop || g - 40) - 70, color: '#ff4fa8', t: -0.15 });
@@ -902,7 +968,7 @@
         if (ev.petHeal && ps) { shown.pet = Math.min(st.pet.max, shown.pet + ev.petHeal); floater(hpText(ev.petHeal), 'pet', 'heal'); }
         if (ev.petHurt && ps) { shown.pet -= ev.petHurt; ps.flash = 0.5; floater(hpText(-ev.petHurt), 'pet', 'dmg'); }
         if (ev.sg != null) { shown.sg = ev.sg; shown.gb = false; }
-        const tag = !ev.err && OMNI_TAG[ev.ab]; if (tag) setTimeout(() => floater(tag, OMNI_ON_ME[ev.ab] ? 'hero' : 'enemy', 'tag'), 280);
+        const tag = !ev.err && (ev.forgeKind ? { blade: 'Nano blade', shield: 'Nano shield up', construct: 'Construct built' }[ev.forgeKind] : OMNI_TAG[ev.ab]); if (tag) setTimeout(() => floater(tag, OMNI_ON_ME[ev.ab] ? 'hero' : 'enemy', 'tag'), 280);
         if (ev.glitch) setTimeout(() => floater('AI corrupted', 'hero', 'tag'), 600);
         plates(); await sleep(dur * 0.5 + 250);
       } else if (ev.type === 'anchor') {
@@ -1006,7 +1072,7 @@
         if (ev.blocked) WB.Sfx.play('shield_block');
         if (ev.guardBreak) { shown.gb = true; shown.def = false; plates(); setTimeout(() => { floater('Guard broken!', 'hero', 'tag'); WB.Sfx.play('hit_mace'); shake = Math.max(shake, 0.9); }, 260); }
         if (ev.redirected) { floater('Redirected!', 'hero', 'tag'); fx.push({ type: 'ring', x: view.hx + 26, y: hY(), color: '#ff4fa8', t: 0 }); WB.Sfx.play('spell_void'); await sleep(260); fx.push({ type: 'ring', x: view.ex, y: eY(), color: '#ff4fa8', t: 0 }); hurtEnemy(ev.redirected, true, '#ff4fa8'); }
-        else if (ev.dodged) { floater(ev.evaded ? ev.evaded + '!' : 'Dodged!', 'hero', 'miss'); if (!ev.evaded) { hs.anim = 'walk'; hs.once = true; hs.f = 0; } }
+        else if (ev.dodged) { if (ev.nshield) { hs.nshield = false; burst(view.hx + 22, g - 30, NANO.mid, 20); fx.push({ type: 'ring', x: view.hx + 22, y: g - 30, color: NANO.mid, t: 0 }); WB.Sfx.play('defend'); } floater(ev.evaded ? ev.evaded + '!' : 'Dodged!', 'hero', 'miss'); if (!ev.evaded) { hs.anim = 'walk'; hs.once = true; hs.f = 0; } }
         else if (ev.clone) { floater('Hit the copy!', 'hero', 'tag'); fx.push({ type: 'ring', x: view.hx - 22, y: hY(), color: '#c7b8ff', t: 0 }); }
         else if (ev.dmg > 0) hurtHero(ev.dmg, ev.type === 'special');
         else if (ev.blocked) { await sleep(200); floater('No damage', 'hero', 'miss'); }   // the shield took all of it
