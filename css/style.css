@@ -4182,3 +4182,7 @@ html.tq-open { overflow: hidden; }
 .lb-on.yes { color: #6ee7a0; }
 .lb-on.yes::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 6px; background: #6ee7a0; vertical-align: 1px; }
 .lb-ch { min-height: 36px; }
+
+/* 3.14.0: quests from people on the road */
+.q-sub { display: flex; justify-content: space-between; align-items: baseline; margin: var(--s3) 0 var(--s2); font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.task.meet .t-sub { color: var(--gold); }

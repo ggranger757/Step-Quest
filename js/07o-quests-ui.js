@@ -35,11 +35,13 @@
     </div>`;
   };
 
-  UI.questSection = () => {
+  // road: the rows for quests and deliveries from people on the road (3.14.0), shown first
+  UI.questSection = (road = '') => {
     if (!S().onboarded) return '';
     G.wqRoll();
-    const w = G.wq(), done = w.list.filter((q) => q.claimed).length;
+    const w = G.wq(), done = w.list.filter((q) => q.claimed).length, nRoad = S().tasks.quests.length;
     return `<div class="sect" id="wquests"><h2>Quests <span class="aside">${done} / ${w.list.length} · new in ${until(G.wqNextAt())}</span></h2>
+      ${road ? `<h3 class="q-sub">From the road <span class="aside">${nRoad} / ${D.DELIVERY_MAX}</span></h3><div class="list" id="deliveries">${road}</div><h3 class="q-sub">Real-world quests</h3>` : ''}
       <p class="fine">Get outside: every quest is a walk, plus something real to find or do. Coins only.</p>
       <div class="list">${w.list.map(row).join('')}</div></div>`;
   };

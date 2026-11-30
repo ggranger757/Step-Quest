@@ -410,9 +410,9 @@
 
   // ---------- encounters ----------
   let encCur = null, encTimer = null;
-  const ENC_TITLE = { creature: 'Encounter', chest: 'Discovery', find: 'Discovery', merchant: 'Merchant', traveler: 'Traveler', boss: 'World guardian', merlin: 'Merlin the owl-mage', egg: 'An egg!', druid: 'The Druid' };
+  const ENC_TITLE = { creature: 'Encounter', chest: 'Discovery', find: 'Discovery', merchant: 'Merchant', traveler: 'Traveler', recipient: 'Delivery', questgiver: 'A quest', boss: 'World guardian', merlin: 'Merlin the owl-mage', egg: 'An egg!', druid: 'The Druid' };
   const encTitle = (e) => (e.nemesis ? 'Boss!' : e.aggressive ? 'Hostile creature' : ENC_TITLE[e.type] || 'Encounter');
-  const PRIMARY = ['battle', 'shoo', 'open', 'take', 'accept', 'buy', 'quiz'];
+  const PRIMARY = ['battle', 'shoo', 'open', 'take', 'accept', 'buy', 'quiz', 'deliver'];
   UI.showEncounter = (enc, where = 'stage') => {
     encCur = enc;
     enc._resolved = false;   // a card on screen is live (a flag saved with a waiting encounter used to leave its buttons dead)
@@ -569,6 +569,7 @@
   // ---------- TASKS ----------
   function taskRow(t, type, claimed) {
     const cur = G.taskProgress(t), done = cur >= t.target, pct = Math.min(100, (cur / t.target) * 100);
+    if (t.deliver && done && !claimed) return `<div class="task pbox done meet"><div><div class="t-title">${WB.esc(t.title)}</div><div class="t-sub">${WB.icon('flag', 1)} Keep walking: ${WB.esc(t.to.split(' ')[0])} will find you on the road.</div><div class="t-rew">${WB.esc(G.rewardText(t.reward))}</div></div><div class="obj-prog"><div class="bar seg gold"><i style="width:100%"></i></div><span class="num">Meet ${WB.esc(t.to.split(' ')[0])}</span></div></div>`;
     const lab = t.kind === 'reach' ? (done ? 'Reached' : G.worldReq(D.worldById[t.world])) : t.kind === 'explore' ? Math.min(cur, 100) + '%' : WB.fmt(Math.min(cur, t.target)) + ' / ' + WB.fmt(t.target);
     return `<div class="task pbox ${claimed ? 'claimed' : done ? 'done' : ''}">
       <div><div class="t-title">${WB.esc(WB.unitText(t.title))}</div>${t.sub ? `<div class="t-sub">${WB.esc(t.sub)}</div>` : ''}<div class="t-rew">${WB.esc(G.rewardText(t.reward))}</div></div>
@@ -605,8 +606,8 @@
       <div class="sect"><h2>Daily missions <span class="aside">New missions in ${hh}h ${mm}m</span></h2>
         <div class="list">${s.tasks.daily.map((d) => taskRow(G.dailyDef(d.id), 'daily', d.claimed)).join('')}</div>
       </div>
-      ${UI.questSection ? UI.questSection() : ''}
-      ${s.tasks.quests.length ? `<div class="sect" id="deliveries"><h2>Deliveries <span class="aside">${s.tasks.quests.length} / 3</span></h2><div class="list">${s.tasks.quests.map((q) => taskRow(q, 'quest')).join('')}</div></div>` : ''}
+      ${UI.questSection ? UI.questSection(s.tasks.quests.map((q) => taskRow(q, 'quest')).join('')) : ''}
+      ${''/* 3.14.0: deliveries and road quests live in the Quests list above */}
       ${G.activeMilestones().length ? `<div class="sect" id="milestones"><h2>Milestones <span class="aside">${s.tasks.advDone.filter((id) => D.milestoneById[id]).length} / ${D.MILESTONES.length}</span></h2><div class="list">${G.activeMilestones().map((t) => taskRow(t, 'adv')).join('')}</div></div>` : ''}
       <div class="sect"><h2>Walking streak</h2>
         ${UI.streakCard()}

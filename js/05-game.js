@@ -293,6 +293,21 @@
     return r;
   };
 
+  // ---------- 3.14.0: road quests and deliveries ----------
+  G.roadCount = (goal) => {
+    const s = S();
+    switch (goal) {
+      case 'steps': return s.totalSteps;
+      case 'battles': return s.enc.battles || 0;
+      case 'chests': return s.enc.chests || 0;
+      case 'finds': return G.findCount();
+      case 'encounters': return s.enc.count || 0;
+      default: return 0;
+    }
+  };
+  // the first delivery you've walked far enough for: its recipient is waiting on the road
+  G.deliveryDue = () => S().tasks.quests.find((q) => q.deliver && S().totalSteps - q.base >= q.target) || null;
+
   // ---------- tasks ----------
   // "Resolve 2 encounters" counts every road event (crates, finds, eggs, travelers, critters you shoo off), so before
   // battles unlock it's worded without the fighting
@@ -314,6 +329,7 @@
       case 'bosses': return G.bossCount();
       case 'explore': return Math.floor(G.explorePct(t.world));
       case 'quest': return s.totalSteps - t.base;
+      case 'roadq': return Math.max(0, G.roadCount(t.goal) - t.base);
       case 'reach': return s.unlocked.includes(t.world) ? 1 : 0;
     }
     return 0;
@@ -326,7 +342,7 @@
     const s = S(), out = [];
     s.tasks.daily.forEach((d) => { const t = G.dailyDef(d.id); if (t && !d.claimed && G.taskProgress(t) >= t.target) out.push({ type: 'daily', t, rec: d }); });
     G.activeMilestones().forEach((t) => { if (G.taskProgress(t) >= t.target) out.push({ type: 'adv', t }); });
-    s.tasks.quests.forEach((q) => { if (G.taskProgress(q) >= q.target) out.push({ type: 'quest', t: q }); });
+    s.tasks.quests.forEach((q) => { if (!q.deliver && G.taskProgress(q) >= q.target) out.push({ type: 'quest', t: q }); });   // a delivery is paid when you meet its recipient
     return out;
   };
   G.claimTask = (type, id) => {
@@ -342,7 +358,7 @@
       s.tasks.advDone.push(id); reward = t.reward;
     } else if (type === 'quest') {
       const i = s.tasks.quests.findIndex((q) => q.id === id); if (i < 0) return null;
-      t = s.tasks.quests[i]; if (G.taskProgress(t) < t.target) return null;
+      t = s.tasks.quests[i]; if (t.deliver || G.taskProgress(t) < t.target) return null;   // deliveries: paid by their recipient
       s.tasks.quests.splice(i, 1); reward = t.reward;
     } else return null;
     G.grant(reward);
@@ -434,6 +450,11 @@
     if (type === 'boss' && !G.battlesOpen() && !forceType) type = 'chest';
     if (type === 'creature' && !G.battlesOpen() && !opts.creature) type = WB.pick(['chest', 'find', 'traveler']);   // no creatures at all before battles unlock
     if (type === 'traveler' && !G.lvlReached(D.BATTLE_LEVEL) && !forceType) type = 'chest';   // deliveries open at level 3, with Missions → Today's goals
+    if ((type === 'traveler' || type === 'questgiver') && !forceType && s.tasks.quests.length >= D.DELIVERY_MAX) type = 'chest';   // your pack is full
+    if (type === 'questgiver' && !G.lvlReached(D.BATTLE_LEVEL) && !forceType) type = 'chest';
+    // 3.14.0: a delivery you've walked far enough: its recipient turns up soon (60% of encounters; always by the third)
+    const due = !forceType && G.deliveryDue();
+    if (due) { due.tries = (due.tries || 0) + 1; if (Math.random() < 0.6 || due.tries >= 3) type = 'recipient'; }
     if (type === 'nemesis' && !opts.boss && (s.level < D.BOSS_LEVEL || Date.now() - (s.enc.nemesisAt || 0) < D.BOSS_COOLDOWN_H * 3600000)) type = 'creature';
     if ((type === 'merlin' || type === 'egg') && !forceType && !(type === 'merlin' ? G.merlinEligible() : G.merlinOpen() && !G.nestFull())) type = 'chest';   // eggs only when your nest has room
     const e = { id: 'e' + ++s.enc.seq, type, world: w.id };
@@ -506,12 +527,30 @@
       e.cost = 45;
       e.text = WB.pick(D.MERCHANT_LINES);
       e.choices = [{ id: 'buy', label: 'Buy a Small Tonic', hint: e.cost + ' coins (shop: 60)', need: e.cost }, { id: 'chat', label: 'Just chat', hint: '+10 XP' }];
+    } else if (type === 'recipient' && G.deliveryDue()) {   // the person your message is for
+      const q = G.deliveryDue();
+      e.npc = q.toNpc; e.quest = q.id;
+      e.text = q.to + ' waves you down. ' + WB.pick(D.RECIPIENT_LINES).replace('{from}', q.from.split(' ')[0]);
+      e.choices = [{ id: 'deliver', label: 'Hand over ' + q.item.replace(/^an? /, 'the '), hint: G.rewardText(q.reward) }];
+    } else if (type === 'questgiver') {   // someone with a job for you: it goes on Missions → Today → Quests
+      const pool = D.ROAD_QUESTS.filter((x) => !x.battle || G.battlesOpen()).filter((x) => !(x.goal === 'finds' && G.findCount() >= D.FIND_TOTAL));
+      const def = WB.pick(pool), n = def.n[0] + Math.floor(Math.random() * (def.n[1] - def.n[0] + 1));
+      const step = def.goal === 'steps' ? 100 : 1, nn = Math.round(n / step) * step;
+      e.npc = WB.pick(['trader1', 'trader2', 'trader3'].filter((t) => t !== w.merchant));
+      e.giver = WB.pick(D.ROAD_NAMES) + ' ' + WB.pick(D.ROAD_ROLES);
+      e.offer = { goal: def.goal, n: nn, title: def.title.replace('{n}', WB.fmt(nn)).replace('{s}', nn === 1 ? '' : 's'), reward: def.reward(nn, s.level) };
+      e.text = WB.pick(D.QUESTGIVER_LINES).replace('{who}', e.giver.replace(/^./, (c) => c.toUpperCase())) + ' The job: ' + e.offer.title.replace(/^./, (c) => c.toLowerCase()) + '.';
+      e.choices = [{ id: 'accept', label: 'Accept the quest', hint: G.rewardText(e.offer.reward) }, { id: 'decline', label: 'Not now', hint: '' }];
     } else {
       e.type = 'traveler';
       e.npc = WB.pick(['trader1', 'trader2', 'trader3'].filter((t) => t !== w.merchant));
       e.dist = 300 + Math.floor(Math.random() * 4) * 100;
-      e.text = WB.pick(D.TRAVELER_LINES);
-      e.choices = [{ id: 'accept', label: 'Carry it', hint: 'Walk ' + e.dist + ' steps' }, { id: 'decline', label: 'Not today', hint: '' }];
+      // 3.14.0: who it's from, what it is, and who it's for (you'll meet them on the road once you've walked the distance)
+      const names = D.ROAD_NAMES.slice().sort(() => Math.random() - 0.5);
+      e.from = names[0] + ' ' + WB.pick(D.ROAD_ROLES); e.to = names[1] + ' ' + WB.pick(D.ROAD_ROLES); e.item = WB.pick(D.DELIVERY_ITEMS);
+      e.toNpc = WB.pick(['trader1', 'trader2', 'trader3'].filter((t) => t !== e.npc));
+      e.text = e.from.replace(/^./, (c) => c.toUpperCase()) + ' asks you to carry ' + e.item + ' to ' + e.to + '. “Keep walking, they’ll find you.”';
+      e.choices = [{ id: 'accept', label: 'Carry it', hint: 'Walk ' + e.dist + ' steps, then meet ' + e.to.split(' ')[0] }, { id: 'decline', label: 'Not today', hint: '' }];
     }
     return e;
   };
@@ -597,12 +636,30 @@
         break;
       case 'merchant:chat': out.reward = { xp: 10 }; out.text = '“' + WB.pick(D.MERCHANT_CHAT) + '”'; out.anim = 'talk'; break;
       case 'traveler:accept': {
-        if (s.tasks.quests.length >= 3) { out.text = 'Your pack is full. Deliver a message first.'; out.reward = { xp: 5 }; break; }
-        const q = { id: 'q' + e.id, kind: 'quest', title: 'Deliver the message: walk ' + e.dist + ' steps', target: e.dist, base: s.totalSteps, reward: { coins: Math.round(e.dist / 10), xp: 20 } };
+        if (s.tasks.quests.length >= D.DELIVERY_MAX) { out.text = 'Your pack is full. Finish a quest first.'; out.reward = { xp: 5 }; break; }
+        const from = e.from || 'a traveler', to = e.to || 'someone down the road', item = e.item || 'a message';
+        const q = { id: 'q' + e.id, kind: 'quest', deliver: true, from, to, item, toNpc: e.toNpc || 'trader2', title: 'Deliver ' + item + ' to ' + to, sub: 'From ' + from + '. Walk ' + e.dist + ' steps, then meet ' + to.split(' ')[0] + ' on the road.', target: e.dist, base: s.totalSteps, reward: { coins: Math.round(e.dist / 8) + 10, xp: 30 } };
         s.tasks.quests.push(q); out.quest = q; out.anim = 'talk';
-        out.text = 'Message accepted. Deliver it by walking ' + e.dist + ' steps. It’s under Missions → Today.';
+        out.text = 'You tuck ' + item + ' away. Walk ' + e.dist + ' steps and ' + to.split(' ')[0] + ' will find you. It’s on Missions → Today → Quests.';
         break;
       }
+      case 'recipient:deliver': {
+        const i = s.tasks.quests.findIndex((q) => q.id === e.quest);
+        if (i < 0) { out.text = '“Hm, I think someone already brought it. Thanks anyway!”'; out.reward = { xp: 5 }; out.anim = 'talk'; break; }
+        const q = s.tasks.quests[i]; s.tasks.quests.splice(i, 1);
+        out.reward = q.reward; out.anim = 'talk'; out.text = q.to.split(' ')[0] + ' takes ' + q.item + '. “' + WB.pick(['Safe roads, walker.', 'I owe you one.', 'Tell ' + q.from.split(' ')[0] + ' I said thanks!', 'You’ve got good legs. Keep them moving.']) + '”';
+        s.enc.delivered = (s.enc.delivered || 0) + 1;
+        break;
+      }
+      case 'questgiver:accept': {
+        if (s.tasks.quests.length >= D.DELIVERY_MAX) { out.text = 'Your quest list is full. Finish one first.'; out.reward = { xp: 5 }; break; }
+        const o = e.offer;
+        const q = { id: 'q' + e.id, kind: 'roadq', goal: o.goal, title: o.title, sub: 'From ' + e.giver + '.', target: o.n, base: G.roadCount(o.goal), reward: o.reward };
+        s.tasks.quests.push(q); out.quest = q; out.anim = 'talk';
+        out.text = '“I knew I could count on you.” It’s on Missions → Today → Quests.';
+        break;
+      }
+      case 'questgiver:decline': out.text = '“Another time, then. The road isn’t going anywhere.”'; out.anim = 'talk'; break;
       case 'traveler:decline': out.text = '“Safe roads, then.”'; out.anim = 'talk'; break;
       case 'egg:take': {
         out.anim = 'take';

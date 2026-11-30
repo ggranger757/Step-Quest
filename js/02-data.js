@@ -1310,10 +1310,26 @@
     defeat: ['Fine, you win today. I’ll still out-walk you by tomorrow.', 'Huh. Maybe you DO walk. See you on the next road!', 'Lucky swing. I’m going for a walk to think about it. A long one.'],
     victory: ['Walk more, rival. I’ll be waiting at the next world.', 'Come find me when your legs catch up.', 'Rest up. I’ll do your steps for you. Kidding. Walk!'] } };   // a creature encounter is a fighting creature half the time
   // what turns up on the road. Merlin only comes when your nest has room; an egg goes straight into your nest.
-  D.ENCOUNTER_WEIGHTS = [{ type: 'creature', w: 28 }, { type: 'chest', w: 20 }, { type: 'find', w: 16 }, { type: 'merchant', w: 11 }, { type: 'traveler', w: 13 }, { type: 'merlin', w: 5 }, { type: 'egg', w: 6 }, { type: 'druid', w: 6 }, { type: 'nemesis', w: 3 }];
+  D.ENCOUNTER_WEIGHTS = [{ type: 'creature', w: 28 }, { type: 'chest', w: 20 }, { type: 'find', w: 16 }, { type: 'merchant', w: 11 }, { type: 'traveler', w: 13 }, { type: 'questgiver', w: 9 }, { type: 'merlin', w: 5 }, { type: 'egg', w: 6 }, { type: 'druid', w: 6 }, { type: 'nemesis', w: 3 }];
   D.CHEST_LINES = ['A supply crate sits half-buried in the dirt.', 'You spot a rusted footlocker by the road.', 'A crate with a faded star stencil. Still sealed.'];
   D.FIND_LINES = ['Something glints in the rubble.', 'A small object catches the light.', 'You notice something half-hidden by the path.'];
   D.MERCHANT_CHAT = ['Safe travels. The road is kinder to those who keep moving.', 'I’ve walked every world on this map. Your feet will get you there too.', 'Business is slow, but the view is good. Off you go.', 'Every step counts, walker. I count mine too.'];
   D.MERCHANT_LINES = ['A trader waves you over. “Tonics, fresh from the road.”', 'A merchant has set up camp. “I sell what keeps walkers alive.”'];
   D.TRAVELER_LINES = ['A traveler asks you to carry a message to the next camp.', 'A tired scout needs supplies delivered further down the road.', 'Someone hands you a sealed letter. “Keep walking, they’ll find you.”'];
+  // 3.14.0: road people. A delivery is for someone you'll meet later on the road; quest-givers hand out quests that
+  // go on Missions → Today → Quests. Their sprites are the three travelers (assets/npc/trader1–3).
+  D.ROAD_NAMES = ['Mara', 'Tobin', 'Ilsa', 'Corwin', 'Petra', 'Bram', 'Nell', 'Osric', 'Wren', 'Hadley', 'Juno', 'Fenn', 'Rosalind', 'Ezra', 'Talia', 'Gideon'];
+  D.ROAD_ROLES = ['the scout', 'the trader', 'the cartographer', 'the healer', 'the smith', 'the beekeeper', 'the ferryman', 'the lamplighter'];
+  D.DELIVERY_ITEMS = ['a sealed letter', 'a bundle of maps', 'a vial of medicine', 'a small wrapped parcel', 'a seed pouch', 'a pair of mended boots'];
+  D.RECIPIENT_LINES = ['“Is that from {from}? I’ve been waiting for days!”', '“You found me! {from} said a walker would come.”', '“{from}’s handwriting. Thank you, walker. Here, for your trouble.”', '“At last. The road delivers, after all.”'];
+  D.DELIVERY_MAX = 4;   // deliveries and road quests together
+  D.QUESTGIVER_LINES = ['{who} flags you down. “You look like someone who gets things done.”', '{who} steps out of the brush. “Walker! I could use a hand.”', '{who} leans on a signpost. “Got a job for you, if you’ve got the legs for it.”', '{who} calls out. “The road needs some help. Interested?”'];
+  // quests a road NPC can offer: goal = what's counted from the moment you accept
+  D.ROAD_QUESTS = [
+    { goal: 'steps', n: [1200, 2500], title: 'Scout the road: walk {n} steps', reward: (n, l) => ({ coins: Math.round(n / 12) + l * 2, xp: Math.round(n / 25) + l * 3 }) },
+    { goal: 'battles', n: [2, 4], title: 'Clear the road: win {n} battles', battle: true, reward: (n, l) => ({ coins: 30 * n + l * 3, xp: 30 * n + l * 4 }) },
+    { goal: 'chests', n: [2, 3], title: 'Recover supplies: open {n} crates', reward: (n, l) => ({ coins: 25 * n + l * 2, xp: 20 * n + l * 3 }) },
+    { goal: 'finds', n: [1, 2], title: 'Search the ruins: find {n} artifact{s}', reward: (n, l) => ({ coins: 45 * n + l * 3, xp: 35 * n + l * 3 }) },
+    { goal: 'encounters', n: [4, 6], title: 'Check on the road: handle {n} encounters', reward: (n, l) => ({ coins: 12 * n + l * 2, xp: 14 * n + l * 3 }) },
+  ];
 })();
