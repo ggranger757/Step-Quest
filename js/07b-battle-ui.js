@@ -452,7 +452,14 @@
         if (id === 'clover' && !used) return `<button class="btn ghost" type="button" data-b="magic:clover/twice" ${WB.UI.off(why)}>${WB.pxImg('mg/clover.png', 24, 'b-ic')}<span class="bt"><span>Clover: strike twice</span><small>Next 2 attacks hit twice</small></span></button><button class="btn ghost" type="button" data-b="magic:clover/dodge" ${WB.UI.off(why)}>${WB.pxImg('mg/clover.png', 24, 'b-ic')}<span class="bt"><span>Clover: dodge</span><small>Dodge the next 2 attacks</small></span></button>`;
         return `<button class="btn ghost" type="button" data-b="magic:${id}" ${WB.UI.off(why)}>${WB.pxImg('mg/' + id + '.png', 24, 'b-ic')}<span class="bt"><span>${WB.esc(clip(m.name, 18))}</span><small>${used ? 'Used · ' + G.uses(id) + ' left' : WB.esc(m.tag) + ' · ' + G.uses(id) + ' left'}</small></span></button>`;
       });
-      el.innerHTML = sec('Ranged · Throw / Shoot / Cast', rng) + sec('Battle magic · instant, once per battle', mag) + sec('Melee · Strike', melee) + sec('Shield · Defend', shd) + `<button class="btn ghost back" type="button" data-b="back">Back</button>`;
+      // 3.15.2: pets, swappable once a turn (free); knocked-out pets can't come in
+      const pets = (s.owned.pets || []).map((id) => G.pet(id)).filter(Boolean).map((p) => {
+        const on = st.pet && st.pet.id === p.id, hp = on ? st.pet.hp : G.petHp(p.id), max = G.petMax(p.id);
+        const why = on ? '' : hp <= 0 ? p.name + ' is knocked out. It recovers as you walk.' : st.petTurn === st.turn ? 'You’ve swapped pets this turn. Try again next turn.' : '';
+        return `<button class="btn ghost ${on ? 'on' : ''}" type="button" data-b="pet:${p.id}" ${on ? 'aria-pressed="true"' : ''} ${WB.UI.off(why)} aria-label="${WB.esc(p.name)}, ${D.PET_ROLE_NAME[p.role || 'guard']}, ${Math.max(0, Math.round(hp))} of ${max} HP${on ? ', in battle' : ''}"><canvas width="24" height="24" class="b-ic pet-ic" data-pid="${p.id}"></canvas><span class="bt"><span>${WB.esc(clip(p.name, 18))}</span><small>${on ? 'In battle · ' : ''}${D.PET_ROLE_NAME[p.role || 'guard']} · ${hp <= 0 ? 'KO' : Math.round(hp) + '/' + max + ' HP'}</small></span></button>`;
+      });
+      el.innerHTML = sec('Ranged · Throw / Shoot / Cast', rng) + sec('Battle magic · instant, once per battle', mag) + sec('Melee · Strike', melee) + sec('Shield · Defend', shd) + sec('Pet · swap once a turn, free', pets) + `<button class="btn ghost back" type="button" data-b="back">Back</button>`;
+      el.querySelectorAll('canvas[data-pid]').forEach((c) => { try { const pd = G.pet(c.dataset.pid); WB.paintThumb(c, { kind: pd.src || 'pet', id: pd.id }); } catch (e) { /* a missing picture never blocks the menu */ } });
       el.querySelectorAll('canvas[data-wid]').forEach((c) => WB.UI.paintWeapon(c, c.dataset.wid));
     } else if (mode === 'items') {
       el.className = 'b-actions items';
@@ -464,7 +471,7 @@
       const wpn = st.weapon, m = st.melee, sh = st.shield, ready = st.cooldown === 0, noAmmo = G.ammo(wpn.id) <= 0, nPot = D.POTIONS.reduce((n, p) => n + (s.potions[p.id] || 0), 0);
       el.className = 'b-actions';
       el.innerHTML = `
-        <button class="btn ghost gear-btn" type="button" data-b="gearmenu">${WB.pxImg(m.icon, 24, 'b-ic')}<span class="bt"><span>Gear &amp; Magic</span><small>${st.magic.length ? 'Swap weapons · cast magic' : 'Weapons, bows, shield'}</small></span></button>
+        <button class="btn ghost gear-btn" type="button" data-b="gearmenu">${WB.pxImg(m.icon, 24, 'b-ic')}<span class="bt"><span>Gear &amp; Magic</span><small>${st.magic.length ? 'Weapons, pets · magic' : (S().owned.pets || []).length ? 'Weapons, shield, pets' : 'Weapons, bows, shield'}</small></span></button>
         <button class="btn" type="button" data-b="strike">${WB.pxImg(m.icon, 24, 'b-ic')}<span class="bt"><span>Strike</span><small>${WB.esc(clip(m.name, 16))}</small></span></button>
         <button class="btn" type="button" data-b="throw" ${WB.UI.off(noAmmo ? wpn.name + ' is out. Swap to another ranged weapon in Gear, or strike.' : !ready && wpn.name + ' is recharging: ready in ' + st.cooldown + ' turn' + (st.cooldown > 1 ? 's' : '') + '. Strike or defend meanwhile.')}><canvas width="24" height="24" class="wp-ic"></canvas><span class="bt"><span>${VERB[wpn.type] || 'Throw'}</span><small>${WB.esc(clip(wpn.name, 16))} · ${noAmmo ? 'out' : ready ? G.ammo(wpn.id) + ' left' : 'in ' + st.cooldown + ' turn' + (st.cooldown > 1 ? 's' : '')}</small></span></button>
         <button class="btn ghost defend" type="button" data-b="defend" ${WB.UI.off(!sh ? 'You have no shield or belt, so you can’t block: every hit takes your full HP. Equip one in Gear & Magic → Shield.' : !WB.Battle.canDefend(st) && 'Your ' + (sh.belt ? 'belt' : 'shield') + ' is broken: hits take your full HP until it’s back in ' + st.sg.broken + ' turn' + (st.sg.broken > 1 ? 's' : '') + '.')}>${sh ? WB.pxImg(sh.icon, 24, 'b-ic') : WB.icon('shield', 2, { pal: 'gold' })}<span class="bt"><span>Defend</span><small>${!sh ? 'No shield or belt' : !WB.Battle.canDefend(st) ? 'Broken · back in ' + st.sg.broken : 'Block ' + Math.round(WB.Battle.blockPct(st) * 100) + '% · you take ' + (100 - Math.round(WB.Battle.blockPct(st) * 100)) + '%'}${sh && sh.reflect ? ' · reverse' : ''}${sh && sh.counter ? ' · counter' : ''}<span class="sr-only">: until your next turn, your shield gauge takes this much of every hit and you take the rest.</span></small></span></button>
@@ -592,6 +599,16 @@
       if (w.slot === 'ranged' && (w.type === 'spell' || w.id === 'freeze' || w.id === 'luna')) ['wp/fx_blast.png', 'wp/fx_shatter.png'].forEach((p) => WB.Assets.get(p));
       WB.Sfx.play('equip'); actions('main');
       log(w.slot === 'melee' ? 'You ready your ' + w.name + '.' : w.slot === 'ranged' ? 'You take up your ' + w.name + '.' : 'You raise your ' + w.name + '.');
+      return;
+    }
+    if (a.startsWith('pet:')) {   // swapping pets is free too, once a turn
+      const r = WB.Battle.swapPet(a.slice(4));
+      if (!r) { actions('gear'); return; }
+      const st = WB.Battle.st, pd = G.pet(r.pet.id);
+      WB.Assets.get(WB.sheet(pd.src, pd.id, 'idle').path); WB.Assets.get(WB.sheet(pd.src, pd.id, 'hurt').path);
+      sprites.pet = { anim: 'idle', f: 0, once: false, flash: 0 }; shown.pet = disp.pet = ghost.pet = st.pet.hp;
+      WB.Sfx.play('equip'); actions('main'); plates();
+      log((r.was ? r.was.name + ' steps back. ' : '') + r.pet.name + ' joins the fight! (' + D.PET_ROLE_NAME[r.pet.role] + ' · ' + r.pet.skill.name + ')');
       return;
     }
     if (a === 'back') return actions('main');

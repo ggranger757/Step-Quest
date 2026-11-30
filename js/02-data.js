@@ -462,7 +462,7 @@
     { id: 'bladedancer', name: 'Blade Dancer', role: 'Curved sword, silent cloak, light steps.', req: { cost: 8800, level: 31 } },
     { id: 'warlock', name: 'Hex Warlock', role: 'His staff burns with a cold violet fire.', req: { cost: 11000, level: 40 } },
     // 3.10.3: event walkers (D.EVENTS): any level, sold only while the event runs; once bought they're yours for good
-    { id: 'santa', name: 'Santa', role: 'Ho-ho-hoofs it one chimney at a time.', thumb: 0.62, req: { cost: 5000, event: 'xmas' } },   // thumb: a stout sprite, drawn smaller in its Shop card
+    { id: 'santa', name: 'Santa', role: 'Ho-ho-hoofs it one chimney at a time.', thumb: 0.82, req: { cost: 5000, event: 'xmas' } },   // thumb: a stout sprite, drawn smaller in its Shop card
   ];
   // Seasonal events: a walker or pet (cat + item) on sale from `from` to `until` (both days included, the phone's local
   // date). Before `from` it isn't in the app at all. When it starts, players see the offer once (07r-events-ui.js);
@@ -1143,6 +1143,9 @@
   D.worldTier = (w, lvl) => (w ? Math.max(w.open ? w.tier || 1 : w.tier || 0, D.walkerTier(lvl)) : 0);
   // 3.13.0: every creature, guardian and boss is tougher: +20% HP and +15% attack (rewards stay the same)
   D.FOE_HP = 1.2; D.FOE_ATK = 1.15;
+  // 3.15.2: and never weaker than you: a creature has at least FOE_FLOOR.hp of your HP and hits for at least FOE_FLOOR.atk of
+  // your Strike (after your shield's armor). Guardians use the boss floor. A mob shares the floor between its creatures.
+  D.FOE_FLOOR = { hp: 1.1, atk: 0.8 }; D.BOSS_FLOOR = { hp: 1.3, atk: 0.9 };
   D.creatureStats = (cid, tier, boss) => {
     const c = D.CREATURES[cid];
     const hp = Math.round(c.hp * (1 + 0.32 * tier) * (boss ? 1.9 : 1) * D.FOE_HP);

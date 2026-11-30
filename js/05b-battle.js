@@ -30,8 +30,7 @@
       enc, world: w, turn: 1, over: false, result: null,
       hero: { hp: Math.max(1, s.hp), max: G.maxHp(), atk: D.heroAtk(s.level), def: D.heroDef(s.level), lvl: s.level, guard: 0, guardF: 0.5, fury: 0, furyMult: 1.5, defend: false, reflect: false, poison: 0, venom: 0, burn: 0, weak: 0, stun: 0,
         clone: 0, tome: 0, twice: 0, dodge: 0, blockUp: 0, harden: 0, spikes: 0, spikeF: 0, autoGuard: 0, riposte: false, defended: false },
-      pet: pdef ? { id: pdef.id, name: pdef.name, hp: G.petHp(pdef.id), max: G.petMax(pdef.id), share: pdef.share + (G.perk('pet') ? 0.1 : 0), atk: pdef.atk || 0, verb: pdef.atkVerb,
-        role: pdef.role || 'guard', heal: pdef.heal || 0, healVerb: pdef.healVerb || '', block: pdef.block || 0, proj: pdef.proj || null, charge: 0, wall: 0, sp: D.petSpecial(pdef), skill: D.petSkill(pdef), windUsed: false } : null,   // pet roles: D.PET_ROLES
+      pet: pdef ? B.makePet(pdef) : null,   // pet roles: D.PET_ROLES
       enemy: { id: enc.creature, sprite: enc.creature, name: D.CREATURES[enc.creature].name, boss: !!enc.boss, nemesis: !!enc.nemesis, rival: !!D.CREATURES[enc.creature].rival, ability: bd ? bd.ability : null, said: {}, wardF: bd && bd.ability === 'ward' ? 0.45 : 0.3, hp: cs.hp, max: cs.hp, atk: cs.atk, lvl: cs.lvl,
         poison: 0, burn: 0, bleed: 0, freeze: 0, stun: 0, weaken: 0, sunder: 0, drain: 0, brace: false, ward: false, charging: false, fled: 0,
         moves: D.CREATURE_MOVES[enc.creature] || D.CREATURE_MOVES.hyena },
@@ -51,7 +50,7 @@
     }
     enc.mobN = B.st.foes.length;
     B.st.sg = { max: 0, hp: 0, broken: 0 }; B.st.sg.max = B.st.sg.hp = B.guardMax(B.st);   // the shield gauge (3.7.0)
-    if (B.st.enemy.rival) B.rivalScale(B.st);
+    if (B.st.enemy.rival) B.rivalScale(B.st); else if (!B.st.enemy.nemesis) B.foeFloor(B.st);
     // initiative: some creatures strike before your opening move (never in your very first battle)
     const e0 = B.st.enemy, A = D.AMBUSH;
     B.st.ambush = s.enc.battles > 0 && (Math.random() < (e0.nemesis || e0.rival ? A.boss : e0.boss ? A.guardian : A.creature));
@@ -94,6 +93,19 @@
   };
   // Redhood Rival keeps pace with you (3.7.0): her HP and attack follow your max HP and your weapon, and
   // sometimes she copies your last attack for exactly the damage you dealt (D.RIVAL_MIRROR).
+  // 3.15.2: every creature (and guardian) is at least a bit stronger than you
+  B.foeFloor = (st) => {
+    const h = st.hero, m = st.melee, sh = st.shield, n = st.foes.length;
+    const yours = h.atk * m.power * G.wearF(m.id) * (st.perks.has('dmg') ? 1.08 : 1);
+    const soften = sh ? 1 - sh.armor * G.wearF(sh.id) : 1;
+    st.foes.forEach((f) => {
+      const F = f.boss ? D.BOSS_FLOOR : D.FOE_FLOOR;
+      const hp = Math.round(h.max * F.hp / n), atk = Math.round((yours * F.atk + h.def * 0.5) / Math.max(0.5, soften) / n);
+      if (f.max < hp) { f.max = f.hp = hp; }
+      f.atk = Math.max(f.atk, atk);
+      f.lvl = Math.max(f.lvl, h.lvl);
+    });
+  };
   B.rivalScale = (st) => {
     const e = st.enemy, h = st.hero, m = st.melee, sh = st.shield;
     const yours = h.atk * m.power * G.wearF(m.id) * (st.perks.has('dmg') ? 1.08 : 1);   // your plain Strike
@@ -657,6 +669,20 @@
   }
   // switch gear mid-battle: any melee weapon, ranged weapon or shield you own. Instant (it doesn't use your turn) and only for
   // this battle: your equipped loadout in Inventory stays as it was. Each ranged weapon keeps its own recharge.
+  // a pet as it fights (also used when you swap pets mid-battle)
+  B.makePet = (pdef) => ({ id: pdef.id, name: pdef.name, hp: G.petHp(pdef.id), max: G.petMax(pdef.id), share: pdef.share + (G.perk('pet') ? 0.1 : 0), atk: pdef.atk || 0, verb: pdef.atkVerb,
+    role: pdef.role || 'guard', heal: pdef.heal || 0, healVerb: pdef.healVerb || '', block: pdef.block || 0, proj: pdef.proj || null, charge: 0, wall: 0, sp: D.petSpecial(pdef), skill: D.petSkill(pdef), windUsed: false });
+  // 3.15.2: swap pets mid-battle. Free (it doesn't use your turn), once a turn, and only to a pet that isn't knocked
+  // out. The pet leaving keeps the HP it has now; the new pet starts with no special charge and stays equipped after.
+  B.swapPet = (id) => {
+    const st = B.st, s = WB.state, pdef = G.pet(id);
+    if (!st || st.over || !pdef || !(s.owned.pets || []).includes(id) || (st.pet && st.pet.id === id) || st.petTurn === st.turn) return null;
+    if (G.petHp(id) <= 0) return null;
+    if (st.pet) G.setPetHp(st.pet.id, st.pet.hp);
+    const was = st.pet; st.pet = B.makePet(pdef); st.petTurn = st.turn;
+    s.equip.pet = id; WB.Save.queue();
+    return { pet: st.pet, was };
+  };
   B.swap = (slot, id) => {
     const st = B.st, s = WB.state, w = D.weaponById[id];
     if (!st || st.over || !w || w.slot !== slot || !(s.owned.weapons || []).includes(id)) return null;
