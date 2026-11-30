@@ -254,7 +254,7 @@
     // hero (on a Strike the equipped melee weapon pops up over the head instead of being drawn in the hand)
     // 3.16.0: a Holoillusionist holds the Reality Veil bubble while the creature is lost in it
     const veilOn = !!(st && st.omni && st.omni.cls === 'holoillusionist' && st.enemy.confused > 0 && st.enemy.hp > 0);
-    const hs = sprites.hero, hsh = WB.sheet('av', s.avatar, hs.anim === 'down' ? 'death' : hs.anim === 'idle' && veilOn ? 'reality_veil_hold' : hs.anim), himg = WB.Assets.ok(hsh.path);
+    const hs = sprites.hero, hsh = WB.sheet('av', s.avatar, hs.anim === 'down' ? 'death' : hs.anim === 'idle' && veilOn ? 'reality_veil_hold' + veilSuffix() : hs.anim), himg = WB.Assets.ok(hsh.path);
     if (himg) {
       step(hs, hsh, dt, hs.anim === 'idle' && !veilOn ? 7 : 12);
       ease(hs, dt);
@@ -588,6 +588,10 @@
   }
   const hpText = (n) => (n > 0 ? '+' : '-') + Math.abs(Math.round(n)) + ' HP';
   // 3.16.0: OmniBox casts: sound, the ring color per class, and the label that pops up afterwards
+  // 3.16.1: Reality Veil rotates through five illusions inside the bubble (beach, neon city, aurora, deep space, sakura)
+  let veilScene = 0;
+  const veilSuffix = () => (veilScene ? '_s' + veilScene : '');
+  const veilNext = () => { let n = 0; try { n = (+localStorage.getItem('stepquest.veil.n') || 0) + 1; localStorage.setItem('stepquest.veil.n', n); } catch (e) { n = veilScene + 1; } veilScene = n % 5; };
   const OMNI_SFX = { stutter_field: 'spell_frost', temporal_lag: 'spell_cast', time_stitch: 'equip', second_wind: 'potion', reality_veil: 'spell_void', neural_hotwire: 'status_stun', echostep: 'spell_cast', dreamwalk: 'special_drain', psylink: 'spell_cast',
     nano_swarm: 'status_poison', air_walk: 'special_nova', forge: 'equip', reactive_camouflage: 'spell_cast', scout_hive: 'spell_cast', phase: 'spell_void', bio_fusion: 'special_nova', levitate: 'spell_cast',
     tumbling: 'spell_void', portal_slice: 'special_nova', redirect: 'spell_void', gate_shotgun: 'special_raid', portal_summon: 'spell_void', portal_cache: 'buy', anchor_point: 'spell_void', void_gate: 'spell_void' };
@@ -823,7 +827,8 @@
       } else if (ev.type === 'omni') {   // 3.16.0: an OmniBox cast: its own animation, then what it does
         const av = WB.ASSETS.avatars[S().avatar] || {}, an = (av.anims || {})[ev.anim] || { n: 12, fps: 12 };
         const dur = Math.min(1700, Math.max(700, an.n / (an.fps || 12) * 1000));
-        hs.anim = ev.anim; hs.once = true; hs.f = 0; hs.melee = false;
+        if (ev.ab === 'reality_veil' && !ev.err) veilNext();
+        hs.anim = ev.ab === 'reality_veil' && !ev.err ? ev.anim + veilSuffix() : ev.anim; hs.once = true; hs.f = 0; hs.melee = false;
         WB.Sfx.play(ev.err ? 'status_stun' : OMNI_SFX[ev.ab] || 'spell_cast');
         floater(ev.err ? 'Code error!' : ev.name + '!', 'hero', 'tag');
         if (ev.overclock) { shown.hero -= ev.overclock; floater(hpText(-ev.overclock), 'hero', 'dmg'); plates(); }
@@ -840,7 +845,7 @@
       } else if (ev.type === 'anchor') {
         WB.Sfx.play('spell_void'); fx.push({ type: 'ring', x: view.hx, y: hY(), color: '#ff4fa8', t: 0 }); burst(view.hx, hY(), '#ff4fa8', 14);
         hs.anim = 'anchor_point'; hs.once = true; hs.f = 0; shown.hero = ev.heal; floater('Anchor Point!', 'hero', 'tag'); plates(); await sleep(900);
-      } else if (ev.type === 'confusedHit') {
+      } else if (ev.type === 'confusedHit') { veilNext();
         es.anim = 'attack'; es.once = true; es.f = 0; await sleep(300); floater('Confused!', 'enemy', 'tag'); hurtEnemy(ev.dmg, false, '#9fe8ff'); await sleep(450);
       } else if (ev.type === 'haste') {
         floater('Hasted!', 'enemy', 'tag'); WB.Sfx.play('status_stun'); await sleep(350);
@@ -963,7 +968,7 @@
         if (ev.ok) { es.run = true; WB.Sfx.play('wind_blade'); floater('Fled!', 'enemy', 'tag'); await sleep(900); }
         else { floater('Can’t escape', 'enemy', 'tag'); es.anim = 'hurt'; es.once = true; es.f = 0; await sleep(700); }
       }
-      else if (ev.type === 'frozen' || ev.type === 'stunned' || ev.type === 'miss') { if (ev.type === 'stunned') WB.Sfx.play('status_stun'); else if (ev.type === 'frozen') WB.Sfx.play('spell_frost'); floater(ev.type === 'miss' ? 'Miss' : ev.type === 'stunned' ? 'Stunned' : 'Frozen', ev.type === 'miss' ? 'hero' : 'enemy', ev.type === 'miss' ? 'miss' : 'tag'); await sleep(650); }
+      else if (ev.type === 'frozen' || ev.type === 'stunned' || ev.type === 'miss') { if (ev.confused) veilNext(); if (ev.type === 'stunned') WB.Sfx.play('status_stun'); else if (ev.type === 'frozen') WB.Sfx.play('spell_frost'); floater(ev.type === 'miss' ? 'Miss' : ev.type === 'stunned' ? 'Stunned' : 'Frozen', ev.type === 'miss' ? 'hero' : 'enemy', ev.type === 'miss' ? 'miss' : 'tag'); await sleep(650); }
       else if (ev.type === 'dot') { WB.Sfx.play('status_' + ev.dot); shown.enemy -= ev.dmg; floater(hpText(-ev.dmg), 'enemy', ev.dot); plates(); await sleep(520); }
       else if (ev.type === 'say') { bubble(ev.line); await sleep(Math.min(2400, 900 + ev.line.length * 22)); }
       else if (ev.type === 'ability') {
