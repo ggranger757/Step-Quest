@@ -383,6 +383,7 @@
     const on = T.auto();
     p.innerHTML = who + status + `
       <div class="tq-acts"><button class="btn ${on ? 'ghost' : 'gold'}" type="button" data-tq="auto">${on ? 'Stop claiming' : 'Claim as I walk'}</button><button class="btn ghost" type="button" data-tq="finish" ${busy || flushing || !n ? 'disabled' : ''}>${busy || flushing ? 'Sending…' : n ? 'Send ' + WB.fmt(n) + ' now' : 'All sent'}</button></div>
+      ${n ? `<p class="sd tq-why">Cells you walk are saved here first and sent every couple of minutes. Tap Send to lock them in now, before a rival or a lost signal gets in the way.</p>` : ''}
       ${w && w.on ? `<div class="tq-live"><div><b>${(w.dist / 1000).toFixed(2)}</b><span class="lbl">km</span></div><div><b>${WB.fmt(n)}</b><span class="lbl">to send</span></div><div><b>${w.loops}</b><span class="lbl">loops</span></div><div><b>${sec(Date.now() - w.started)}</b><span class="lbl">this walk</span></div></div>` : ''}
       ${w && w.fast ? `<p class="sd">${w.fast} stretch${w.fast > 1 ? 'es were' : ' was'} too fast to count (over ${TD.MAX_SPEED} m/s).</p>` : ''}
       <p class="sd">${on ? 'Claiming while Step Quest is open: streets you walk turn your color and are sent every few minutes. Walk a loop back to where it started to claim everything inside.' : `Turn it on and just walk: streets turn your color, and loops claim everything inside. Rivals can take your ground, and you can take theirs. New cells pay ${TD.PAY.cell[0]} coin, cells taken from rivals pay ${TD.PAY.steal[0]} (up to ${TD.DAY_COINS} a day).`}</p>`
