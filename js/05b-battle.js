@@ -388,7 +388,7 @@
     }
     // your pet acts after your move: attackers dart in, shooters fire, healers heal you (guardians act when you're hit)
     const pet = st.pet;
-    if (pet && pet.hp > 0 && e.hp > 0 && ['strike', 'throw', 'special', 'defend', 'potion', 'omni'].includes(move)) {
+    if (pet && pet.hp > 0 && e.hp > 0 && !(e.banished > 0) && ['strike', 'throw', 'special', 'defend', 'potion', 'omni'].includes(move)) {
       pet.charge = Math.min(D.PET_SP_EVERY, pet.charge + 1);
       const hurt = (h.hp > 0 && h.hp < h.max) || pet.hp < pet.max;
       // its special, when charged (a healer waits until someone is hurt)
@@ -417,6 +417,8 @@
   // the creature's reply and the end of the round (after your move, or when your turn timer runs out)
   function creatureTurn(st, events) {
     const h = st.hero, e = st.enemy, P = st.perks;
+    // 3.16.4: a snapshot of the moment before the creature acts, for Time Stitch (05t-omnibox.js) to undo its turn
+    if (st.omni) { try { st.rewind = { turn: st.turn, h: JSON.parse(JSON.stringify(h)), e: JSON.parse(JSON.stringify(e)), pet: st.pet ? st.pet.hp : null, sg: st.sg ? { ...st.sg } : null, cooldown: st.cooldown }; } catch (x) { st.rewind = null; } }
 
     // ---- a boss reacts to being hurt (once): rage, or a second form
     if ((e.nemesis || e.rival) && !e.halved && e.hp < e.max * 0.5) {
@@ -431,7 +433,8 @@
     }
     // ---- the creature's turn
     const mv = e.moves, every = e.boss || e.nemesis ? 3 : 4;
-    if (e.stun > 0) { e.stun--; e.charging = false; events.push({ who: 'enemy', type: 'stunned', text: e.name + ' is stunned and can’t move.' }); }
+    if (e.banished > 0) { e.banished--; e.charging = false; events.push({ who: 'enemy', type: 'banished', text: e.name + ' is lost in the void and can’t attack. It tumbles back out of a portal.' }); }   // 3.16.3: Void Barrage
+    else if (e.stun > 0) { e.stun--; e.charging = false; events.push({ who: 'enemy', type: 'stunned', text: e.name + ' is stunned and can’t move.' }); }
     else if (e.freeze > 0) { e.freeze--; e.charging = false; events.push({ who: 'enemy', type: 'frozen', text: e.name + ' is frozen and can’t move.' }); }
     else if (e.charging) { e.charging = false; if ((e.nemesis || e.rival) && Math.random() < 0.7) say(st, events, 'special'); enemySpecial(st, events); }
     else if (!e.nemesis && e.hp < e.max * (e.boss ? 0.2 : 0.25) && e.fled < 2 && WB.state.enc.battles > 0 && Math.random() < (e.boss ? 0.12 : 0.3) / (e.fled + 1)) {

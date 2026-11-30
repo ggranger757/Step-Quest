@@ -19,6 +19,11 @@
   D.OMNI_LANG = LANG;
   D.OMNI = { ANIMA: 100, REGEN: 12, HEAT_COST: 0.25, HEAT_ERR: 0.05, OC_HP: 0.005, OC_ERR: 0.15, GLITCH_AT: 3, GLITCH_ERR: 0.1, MAX_ERR: 0.65 };
 
+  // copy a snapshot back onto a live battle object (plain data only; methods stay)
+  const restore = (obj, snap) => {
+    Object.keys(obj).forEach((k) => { if (!(k in snap) && typeof obj[k] !== 'function') delete obj[k]; });
+    Object.keys(snap).forEach((k) => { obj[k] = snap[k]; });
+  };
   // c = { st, h, e, ev, x (engine helpers), base (your plain Strike), heal(frac), hurt(frac), strike(times, pierce) }
   const A = [
     // ---------- Chronomancer · Temporaltext ----------
@@ -28,13 +33,22 @@
     { id: 'stutter_field', cls: 'chronomancer', name: 'Stutter Field', code: 'STUTTER_FIELD_03', cost: 35, err: 0.14, tag: 'Freezes it for 2 turns',
       run: (c) => { const was = c.e.charging; c.e.charging = false; c.e.freeze = Math.max(c.e.freeze || 0, 2); return 'A Stutter Field locks ' + c.e.name + ' in a frozen second for 2 turns' + (was ? ', and its charged attack fizzles.' : '.'); },
       fail: (c) => { if (Math.random() < 0.5) { c.e.freeze = Math.max(c.e.freeze || 0, 1); return 'Graviton field unstable: it only holds ' + c.e.name + ' for 1 turn.'; } c.e.haste = 1; return 'Graviton field unstable: time inside lurches FORWARD. ' + c.e.name + ' will act twice next turn!'; } },
-    { id: 'time_stitch', cls: 'chronomancer', name: 'Time Stitch', code: 'TIME_STITCH_02', cost: 20, err: 0.1, tag: 'Restores gear & shield, reloads',
-      run: (c) => {
-        const st = c.st, sg = st.sg, wear = G.stock().wear; [st.melee, st.weapon, st.shield].forEach((w) => { if (w && wear[w.id] != null) wear[w.id] = 100; });
-        if (sg) { sg.broken = 0; sg.hp = sg.max; c.ev.sg = sg.hp; } st.cooldown = 0;
-        return 'Time Stitch rewinds your gear: weapons and ' + (st.shield ? st.shield.name : 'guard') + ' as good as new, shield gauge full, and your ranged weapon is ready.';
+    { id: 'time_stitch', cls: 'chronomancer', name: 'Time Stitch', code: 'TIME_STITCH_02', cost: 30, err: 0.12, tag: 'Undoes its whole last turn',
+      can: (st) => (st.rewind ? '' : 'Nothing to undo yet: it hasn’t acted.'),
+      run: (c) => {   // 3.16.4: stitch time back to the moment before the creature acted. Every hit, ailment and buff it caused is gone.
+        const r = c.st.rewind, h = c.h, e = c.e, b0 = h.hp, ehp = e.hp;
+        restore(h, r.h); const got = h.hp - b0; if (got > 0) c.ev.heal = got;
+        const KEEP = ['hp', 'stun', 'freeze', 'banished', 'confused', 'weaken', 'sunder', 'nano', 'poison', 'burn', 'bleed', 'immune', 'haste'];
+        const kept = {}; KEEP.forEach((k) => { kept[k] = e[k]; }); restore(e, r.e); Object.assign(e, kept); e.hp = Math.min(ehp, r.e.hp);
+        if (c.st.pet && r.pet != null && r.pet > c.st.pet.hp) { c.ev.petHeal = r.pet - c.st.pet.hp; c.st.pet.hp = r.pet; }
+        if (c.st.sg && r.sg) { Object.assign(c.st.sg, r.sg); c.ev.sg = c.st.sg.hp; }
+        c.st.rewind = null;
+        return 'Time Stitch: you sew the last few seconds back together. ' + c.e.name + '’s whole turn never happened' + (got > 0 ? ': +' + got + ' HP back' : '') + ', and anything it did to you or itself is undone.';
       },
-      fail: (c) => { const sg = c.st.sg; if (sg && sg.broken <= 0) { sg.hp = Math.min(sg.max, sg.hp + Math.round(sg.max * 0.4)); c.ev.sg = sg.hp; } return 'Casting code error: inaccurate reversion parameters. Only part of your guard is restored, and the stitches are fragile.'; } },
+      fail: (c) => {   // inaccurate reversion: only part of the damage comes back, and its effects stay
+        const r = c.st.rewind, lost = Math.max(0, r.h.hp - c.h.hp), got = lost ? c.heal(Math.floor(lost / 2) / c.h.max) : 0; c.st.rewind = null;
+        return 'Casting code error: inaccurate reversion parameters. The stitch frays: ' + (got ? 'only +' + got + ' HP comes back' : 'nothing comes back') + ', and whatever else it did stays done.';
+      } },
     { id: 'second_wind', cls: 'chronomancer', name: 'Second Wind', code: 'SECOND_WIND_04', cost: 40, err: 0.12, tag: 'Rewinds your wounds · clears ailments',
       run: (c) => {
         const h = c.h, past = Math.max(...(h.hpHist || [h.hp]).slice(-3)), want = Math.max(past - h.hp, Math.round(h.max * 0.15));
@@ -87,8 +101,13 @@
       fail: () => 'Casting code error: the cushion collapses and you drop back down. No effect.' },
 
     // ---------- Voidwalker · Foldspeak ----------
-    { id: 'tumbling', cls: 'voidwalker', name: 'Tumbling', code: 'TUMBLE_01', cost: 10, err: 0.05, tag: 'Blink away from its next attack',
-      run: (c) => { c.h.dodge = (c.h.dodge || 0) + 1; return 'Tumbling: you blink a few steps sideways. Its next attack hits empty air.'; },
+    { id: 'tumbling', cls: 'voidwalker', name: 'Tumbling', code: 'TUMBLE_01', cost: 15, err: 0.05, tag: 'Portal-drop onto it · 1.4× · may stun, then blink back',
+      run: (c) => {   // 3.16.3: a portal opens above it and you drop out on top of it, then blink home
+        c.ev.drop = true; c.strike(1.4, false); let t = '';
+        if (c.e.hp > 0 && Math.random() < 0.35) { c.e.stun = Math.max(c.e.stun || 0, 1); t = ' It’s stunned!'; }
+        c.h.dodge = (c.h.dodge || 0) + 1;
+        return 'Tumbling: a portal opens above ' + c.e.name + ' and you drop out of it, landing on top of it for ' + c.ev.dmg + '.' + t + ' You blink back home, out of reach of its next attack.';
+      },
       fail: (c) => { const d = c.hurt(0.08); return 'Casting code error: bad coordinates. You materialize half inside a rock (−' + d + ' HP).'; } },
     { id: 'portal_slice', cls: 'voidwalker', name: 'Portal Slice', code: 'PORTAL_SLICE_02', cost: 30, err: 0.12, tag: '2.2× razor portal · ignores its guard',
       run: (c) => { c.e.brace = false; c.e.ward = false; c.strike(2.2, true); return 'Portal Slice: a razor-thin portal closes through ' + c.e.name + ' for ' + c.ev.dmg + '. No guard can stop it.'; },
@@ -96,11 +115,27 @@
     { id: 'redirect', cls: 'voidwalker', name: 'Redirect', code: 'REDIRECT_03', cost: 25, err: 0.15, tag: 'Its next attack goes back at it',
       run: (c) => { c.h.redirect = true; return 'Redirect: a portal waits in front of you. Its next attack will come out behind it.'; },
       fail: (c) => { const p = c.st.pet; if (p && p.hp > 0) { const d = Math.min(p.hp, Math.max(1, Math.round(p.max * 0.15))); p.hp -= d; c.ev.petHurt = d; return 'Casting code error: the exit portal opens in the wrong place and a ricochet hits ' + p.name + ' (−' + d + ' HP).'; } const d = c.hurt(0.08); return 'Casting code error: the ricochet comes straight back at you (−' + d + ' HP).'; } },
-    { id: 'gate_shotgun', cls: 'voidwalker', name: 'Void Barrage', code: 'GATE_SHOTGUN_01', cost: 35, err: 0.1, tag: '4 portal blasts · 0.55× each, pierce',
-      run: (c) => { const n = c.strikes(4, 0.55, true); return 'Void Barrage: four portals open around ' + c.e.name + ' and fire at once. ' + n + ' hits for ' + c.ev.dmg + '.'; },
+    { id: 'gate_shotgun', cls: 'voidwalker', name: 'Void Barrage', code: 'GATE_SHOTGUN_01', cost: 35, err: 0.1, tag: '4 portal blasts · 0.55× each · it vanishes for a turn',
+      run: (c) => {   // 3.16.3: the last portal swallows it for a turn
+        const n = c.strikes(4, 0.55, true); let t = '';
+        if (c.e.hp > 0) { c.e.banished = 1; c.e.charging = false; c.ev.vanish = true; t = ' The last portal swallows it whole: it vanishes into the void and loses its next turn.'; }
+        return 'Void Barrage: four portals open around ' + c.e.name + ' and fire at once. ' + n + ' hits for ' + c.ev.dmg + '.' + t;
+      },
       fail: (c) => { c.strikes(2, 0.55, true); const d = c.hurt(0.05); return 'Casting code error: two portals misfire. Only 2 hits (' + c.ev.dmg + '), and one blast clips you (−' + d + ' HP).'; } },
-    { id: 'portal_summon', cls: 'voidwalker', name: 'Portal Summon', code: 'PORTAL_SUMMON_02', cost: 25, err: 0.1, tag: 'Drops a cached beast on it · may stun',
-      run: (c) => { c.strike(1.3, true); let t = ''; if (c.e.hp > 0 && Math.random() < 0.4) { c.e.stun = Math.max(c.e.stun || 0, 1); t = ' It’s stunned!'; } return 'Portal Summon: something from your pocket dimension lands on ' + c.e.name + ' for ' + c.ev.dmg + '.' + t; },
+    { id: 'portal_summon', cls: 'voidwalker', name: 'Portal Summon', code: 'PORTAL_SUMMON_02', cost: 25, err: 0.1, tag: 'A void bomb or a void beast comes through',
+      run: (c) => {   // 3.16.3: half the time a bomb is thrown through the portal, half the time a beast from the void joins in
+        if (Math.random() < 0.5) {
+          c.ev.summon = 'bomb'; c.strike(1.8, true); let t = '';
+          if (c.e.hp > 0) { c.e.brace = false; c.e.ward = false; c.e.sunder = Math.max(c.e.sunder || 0, 1); t = ' The blast cracks its guard.'; }
+          return 'Portal Summon: you toss a void bomb through a portal. It bursts against ' + c.e.name + ' for ' + c.ev.dmg + '.' + t;
+        }
+        const mine = c.st.pet && c.st.pet.id, pool = D.PETS.filter((p) => p.id !== mine && (p.src || 'pet') === 'pet' && WB.ASSETS.pets[p.id]);
+        const beast = pool[Math.floor(Math.random() * pool.length)] || D.PETS[0];
+        c.ev.summon = 'beast'; c.ev.beast = beast.id;
+        const n = c.strikes(2, 0.75, false); let t = '';
+        if (c.e.hp > 0 && Math.random() < 0.35) { c.e.stun = Math.max(c.e.stun || 0, 1); t = ' It’s stunned!'; }
+        return 'Portal Summon: a void-touched ' + beast.kind.toLowerCase() + ' leaps out of your pocket dimension and attacks ' + c.e.name + ' ' + (n > 1 ? 'twice' : 'once') + ' for ' + c.ev.dmg + '.' + t;
+      },
       fail: (c) => { const d = c.hurt(0.06); return 'Casting code error: the cached creature comes out angry and bites YOU (−' + d + ' HP).'; } },
     { id: 'portal_cache', cls: 'voidwalker', name: 'Portal Cache', code: 'PORTAL_CACHE_01', cost: 15, err: 0.08, tag: 'Pull something useful from the void',
       run: (c) => {
@@ -178,7 +213,7 @@
     if (h.hp < h.max * 0.35) return pick({ chronomancer: 'Vitals low. Second Wind rewinds your recent wounds.', voidwalker: h.anchor ? 'Vitals low, anchor set. Tumbling buys a turn.' : 'Vitals low. Set an Anchor Point before it’s too late.', holoillusionist: 'Vitals low. Echostep doubles will soak the next hits.', nanomancer: 'Vitals low. Reactive Camouflage, or Bio-Fusion to take less.' });
     if (om.anima < 20) return 'Anima at ' + Math.round(om.anima) + '. Strike while it refills (+' + D.OMNI.REGEN + ' a turn), or overclock with your own HP (+15% error).';
     if (om.last === st.turn - 1) return 'Casting again right away degrades anima: +' + pct(D.OMNI.HEAT_COST) + ' cost and +' + pct(D.OMNI.HEAT_ERR) + ' error per turn in a row.';
-    return pick({ chronomancer: 'Temporal Lag sets up a sure critical on your next Strike.', voidwalker: e.brace || e.ward ? 'Its guard is up. Portal Slice ignores it.' : 'Portal Slice deals the most damage. Void Barrage if its HP is low.', holoillusionist: e.confused > 0 ? 'It’s inside the veil. Strike while it flails.' : e.immune ? 'Its mind is immune now. Echostep and Psylink still work.' : 'Reality Veil drags it into an illusion: 60% misses for 3 turns.', nanomancer: !e.nano ? 'Scout Hive first, then Nano Swarm, for steady damage through armor.' : 'The swarm is working. Forge a blade and Strike.' });
+    return pick({ chronomancer: st.rewind && st.rewind.h.hp - h.hp > h.max * 0.15 ? 'That turn hurt. Time Stitch undoes everything it just did.' : 'Temporal Lag sets up a sure critical on your next Strike.', voidwalker: e.brace || e.ward ? 'Its guard is up. Portal Slice ignores it.' : 'Void Barrage hits 4 times and sends it into the void for a turn.', holoillusionist: e.confused > 0 ? 'It’s inside the veil. Strike while it flails.' : e.immune ? 'Its mind is immune now. Echostep and Psylink still work.' : 'Reality Veil drags it into an illusion: 60% misses for 3 turns.', nanomancer: !e.nano ? 'Scout Hive first, then Nano Swarm, for steady damage through armor.' : 'The swarm is working. Forge a blade and Strike.' });
   };
 
   // ---------- unlock: give this phone the four walkers ----------

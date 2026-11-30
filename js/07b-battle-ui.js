@@ -253,6 +253,7 @@
     }
     // hero (on a Strike the equipped melee weapon pops up over the head instead of being drawn in the hand)
     // 3.16.0: a Holoillusionist holds the Reality Veil bubble while the creature is lost in it
+    let lateHero = null;
     const veilOn = !!(st && st.omni && st.omni.cls === 'holoillusionist' && st.enemy.confused > 0 && st.enemy.hp > 0);
     const hs = sprites.hero, hsh = WB.sheet('av', s.avatar, hs.anim === 'down' ? 'death' : hs.anim === 'idle' && veilOn ? 'reality_veil_hold' + veilSuffix() : hs.anim), himg = WB.Assets.ok(hsh.path);
     if (himg) {
@@ -263,7 +264,25 @@
         ctx.globalAlpha = 0.38 + 0.12 * Math.sin(t * 6);
         WB.drawFrame(ctx, WB.recolor(himg, hsh.path, s.skin), hsh, f, dx - 22, dy, hsh.scale);
       }
-      ctx.globalAlpha = hs.anim === 'down' ? 0.6 : 1;
+      let homeA = 1;
+      if (hs.drop) {   // 3.16.3 Tumbling: out through a portal, down on top of the creature, blink back home
+        const k = (performance.now() - hs.drop.t0) / 1000 / DROP_T;   // wall clock, so the landing matches the hit
+        if (k >= 1) hs.drop = null;
+        else {
+          homeA = k < 0.12 ? 1 - k / 0.12 : k < 0.82 ? 0 : (k - 0.82) / 0.18;
+          const fimg = WB.recolor(himg, hsh.path, s.skin), fsh = hsh, ff = f, fsz = sz, fsc = hsh.scale;
+          lateHero = () => {
+            if (k < 0.12 || k >= 0.82) return;
+            const land = (view.enemyTop || g - 40) + 8, top = land - 120;
+            const q = Math.min(1, (k - 0.12) / 0.3), y = k < 0.42 ? top + (land - top) * q * q : land - Math.abs(Math.sin((k - 0.42) * 14)) * 3 * (1 - (k - 0.42) / 0.3);
+            ctx.globalAlpha = k > 0.72 ? 1 - (k - 0.72) / 0.1 : 1;
+            if (k < 0.42) WB.drawFrame(ctx, fimg, fsh, ff, view.ex - fsz / 2 - 4, y - fsz + fsc, fsc);   // tumbling through the air
+            else { const ish = WB.sheet('av', s.avatar, 'idle'), isz = ish.fs * ish.scale; WB.drawFrame(ctx, fimg, ish, Math.floor(t * 8) % ish.n, view.ex - isz / 2 - 4, y - isz + ish.scale, ish.scale); }   // standing on it
+            ctx.globalAlpha = 1;
+          };
+        }
+      }
+      ctx.globalAlpha = (hs.anim === 'down' ? 0.6 : 1) * homeA;
       WB.drawFrame(ctx, WB.recolor(himg, hsh.path, s.skin), hsh, f, dx, dy, hsh.scale);
       if (st && st.hero.defend && st.shield) {   // shield (or belt) raised in front while defending
         const si = WB.Assets.ok(st.shield.icon); if (si) ctx.drawImage(si, Math.round(view.hx + 6), Math.round(g - sz * 0.42 - si.height / 2));
@@ -305,9 +324,17 @@
       es.pull = (es.pull || 0) + ((veilOn ? Math.max(0, view.ex - view.hx - 14) : 0) - (es.pull || 0)) * Math.min(1, dt * (veilOn ? 2.2 : 3));
       const ex0 = view.ex; view.ex += Math.round(es.runX || 0) - Math.round(es.adv) - Math.round(es.pull) + Math.round(Math.pow(Math.min(1, es.enter), 2) * view.W * 0.5);
       if (es.anim === 'death') es.fade = Math.max(0, es.fade - dt * (es.f >= esh.n - 1 ? 1.4 : 0.35));
-      ctx.globalAlpha = es.fade;
+      es.vA = (es.vA || 0) + ((es.vanish ? 1 : 0) - (es.vA || 0)) * Math.min(1, dt * 7);   // 3.16.3 Void Barrage: swallowed by a portal
+      const efade = es.fade * (1 - es.vA);
+      if (es.vA > 0.02) {
+        ctx.save(); ctx.globalAlpha = Math.min(1, es.vA * 1.4) * (0.75 + 0.25 * Math.sin(t * 9)); ctx.fillStyle = '#1a0830'; ctx.strokeStyle = '#c58bff'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.ellipse(view.ex, g - sz * 0.4, 6 + sz * 0.3 * es.vA, 10 + sz * 0.42 * es.vA, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ff4fa8'; for (let i = 0; i < 6; i++) { const a = t * 5 + i * 1.05; ctx.fillRect(Math.round(view.ex + Math.cos(a) * sz * 0.22 * es.vA), Math.round(g - sz * 0.4 + Math.sin(a) * sz * 0.32 * es.vA), 2, 2); }
+        ctx.restore();
+      }
+      ctx.globalAlpha = efade;
       const E = st && st.enemy;
-      if (E && E.charging) { ctx.save(); ctx.globalAlpha = 0.25 + 0.2 * Math.sin(t * 10); ctx.fillStyle = '#ff6b5b'; ctx.beginPath(); ctx.ellipse(view.ex, g - sz * 0.35, sz * 0.45, sz * 0.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); ctx.globalAlpha = es.fade; }
+      if (E && E.charging) { ctx.save(); ctx.globalAlpha = 0.25 + 0.2 * Math.sin(t * 10); ctx.fillStyle = '#ff6b5b'; ctx.beginPath(); ctx.ellipse(view.ex, g - sz * 0.35, sz * 0.45, sz * 0.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); ctx.globalAlpha = efade; }
       const eflip = es.anim === 'flee' ? false : es.run ? esh.face === 'left' : esh.face !== 'left';
       if (es.anim === 'death') {   // it sinks away in pixel rows, lit white, like an old handheld RPG
         const k = 1 - es.fade, cut = Math.round(sz * k);
@@ -315,17 +342,18 @@
         drawLit(eimg, esh, f, view.ex - sz / 2, dy + cut * 0.3, sc, eflip, Math.min(0.85, 0.3 + k));
         ctx.restore();
         if (!reducedFx && es.fade > 0 && Math.random() < 0.8) fx.push({ type: 'spark', x: view.ex - sz * 0.3 + Math.random() * sz * 0.6, y: g - (sz - cut) * Math.random(), vx: 0, vy: -30, life: 0.5, t: 0, color: Math.random() < 0.5 ? '#ffffff' : '#c7b8ff', size: 2 });
-      } else if (es.flash > 0 && Math.floor(es.flash * 16) % 2 === 0) drawLit(eimg, esh, f, view.ex - sz / 2, dy, sc, eflip, 0.9);
-      else WB.drawFrame(ctx, eimg, esh, f, view.ex - sz / 2, dy, sc, eflip);
+      } else if (es.flash > 0 && Math.floor(es.flash * 16) % 2 === 0) drawLit(eimg, esh, f, view.ex - sz / 2, dy, sc, eflip, 0.9 * (1 - es.vA));
+      else if (efade > 0.01) WB.drawFrame(ctx, eimg, esh, f, view.ex - sz / 2, dy, sc, eflip);
       es.flash = Math.max(0, (es.flash || 0) - dt);
       if (E && E.freeze > 0) { ctx.globalAlpha = 0.35; ctx.fillStyle = '#9fe8ff'; ctx.fillRect(view.ex - sz * 0.3, g - sz * 0.75, sz * 0.6, sz * 0.75); }
       if (E && (E.ward || E.brace) && es.fade > 0) {   // its defences, visible
         ctx.save(); ctx.globalAlpha = 0.55 + 0.25 * Math.sin(t * 6); ctx.strokeStyle = E.ward ? '#c58bff' : '#ff9a3d'; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.ellipse(view.ex, g - sz * 0.38, sz * 0.42, sz * 0.48, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
       }
-      if (E && E.stun > 0) { ctx.fillStyle = '#ff9a3d'; for (let i = 0; i < 3; i++) { const a = t * 4 + i * 2.1; ctx.fillRect(Math.round(view.ex + Math.cos(a) * 10), Math.round(topOf(esh, dy, sc) - 4 + Math.sin(a) * 3), 2, 2); } }
+      if (E && E.stun > 0 && es.vA < 0.5) { ctx.fillStyle = '#ff9a3d'; for (let i = 0; i < 3; i++) { const a = t * 4 + i * 2.1; ctx.fillRect(Math.round(view.ex + Math.cos(a) * 10), Math.round(topOf(esh, dy, sc) - 4 + Math.sin(a) * 3), 2, 2); } }
       ctx.globalAlpha = 1;
       view.enemyTop = topOf(WB.sheet('cr', eid, 'idle'), dy, sc);
+      if (lateHero) { lateHero(); lateHero = null; }
       if (E && es.fade > 0 && es.anim !== 'death' && st.foes && st.foes.filter((x) => x.hp > 0).length > 1) {   // your target in a mob: a bobbing gold arrow
         const ay = Math.round(view.enemyTop - 9 + Math.sin(t * 5) * 1.5), ax = Math.round(view.ex);
         ctx.fillStyle = '#1a1030'; ctx.fillRect(ax - 4, ay - 1, 9, 2); ctx.fillRect(ax - 3, ay + 1, 7, 2); ctx.fillRect(ax - 2, ay + 3, 5, 1); ctx.fillRect(ax - 1, ay + 4, 3, 2);
@@ -381,6 +409,32 @@
         const im = WB.Assets.ok(e.path), info = e.info, fr = Math.floor(e.t * (e.fps || 16));
         if (fr >= info.n) e.done = true;
         else if (im) { const sc = e.scale || (info.h > 90 ? 0.6 : 1); ctx.drawImage(im, fr * info.w, 0, info.w, info.h, Math.round(e.x - info.w * sc / 2), Math.round(e.y - info.h * sc / 2), info.w * sc, info.h * sc); }
+      } else if (e.type === 'vbomb') {   // 3.16.3 Portal Summon: a void bomb lobbed out of a portal
+        const k = Math.min(1, e.t / e.dur), x = WB.lerp(e.x0, e.x1, k), y = WB.lerp(e.y0, e.y1, k) - Math.sin(k * Math.PI) * 38;
+        ctx.save(); ctx.translate(Math.round(x), Math.round(y));
+        ctx.fillStyle = '#c58bff'; ctx.globalAlpha = 0.35; ctx.beginPath(); ctx.arc(0, 0, 9, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
+        ctx.fillStyle = '#16101f'; ctx.beginPath(); ctx.arc(0, 0, 6, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ff4fa8'; ctx.fillRect(-2, -2, 2, 2); ctx.fillStyle = '#7a6a8f'; ctx.fillRect(2, -8, 2, 3);
+        ctx.fillStyle = Math.floor(e.t * 24) % 2 ? '#ffe27a' : '#ff6b5b'; ctx.fillRect(3, -10, 2, 2);
+        ctx.restore();
+        if (!reducedFx && Math.random() < 0.6) fx.push({ type: 'spark', x: x - 3, y: y - 8, vx: -20 + Math.random() * 10, vy: -10 - Math.random() * 20, life: 0.3, t: 0, color: Math.random() < 0.5 ? '#ffe27a' : '#c58bff', size: 2 });
+        if (k >= 1) { e.done = true; fx.push({ type: 'boom', path: 'wp/fx_blast.png', info: WB.ASSETS.fx.fx_blast, x: e.x1, y: e.y1, t: 0, scale: 1.6, fps: 14 }); burst(e.x1, e.y1, '#c58bff', 18); shake = Math.max(shake, 1.2); }
+      } else if (e.type === 'vbeast') {   // 3.16.3 Portal Summon: a beast from the void comes out of a portal and attacks
+        const pd = G.pet(e.id), sh = pd && WB.sheet(pd.src || 'pet', e.id, 'idle'), im = sh && WB.Assets.ok(sh.path);
+        if (e.t > e.dur) { e.done = true; continue; }
+        const px = view.ex - 58, open = Math.min(1, e.t / 0.2, (e.dur - e.t) / 0.25);
+        ctx.save(); ctx.globalAlpha = 0.9 * open; ctx.fillStyle = '#1a0830'; ctx.strokeStyle = '#c58bff'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.ellipse(px, g - 16, 4 + 10 * open, 4 + 18 * open, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.restore();
+        if (im && e.t > 0.15 && e.t < e.dur - 0.15) {
+          const k = pd.scale || 1, box = sh.box || [0, 0, sh.fs, sh.fs], fr = Math.floor(e.t * 10) % sh.n;
+          let lung = 0; for (const at of e.hits) { const q = (e.t - at + 0.12) / 0.3; if (q > 0 && q < 1) lung = Math.max(lung, Math.sin(q * Math.PI)); }
+          const out = Math.min(1, (e.t - 0.15) / 0.2, (e.dur - 0.15 - e.t) / 0.2);
+          const bx = px + 6 + out * 12 + lung * (view.ex - px - 30);
+          ctx.save(); ctx.globalAlpha = out;
+          ctx.fillStyle = '#c58bff'; ctx.globalAlpha = 0.3 * out; ctx.beginPath(); ctx.ellipse(bx, g - box[3] * k * 0.45, box[2] * k * 0.65, box[3] * k * 0.6, 0, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = out;
+          WB.drawFrame(ctx, im, sh, fr, bx - (box[0] + box[2] / 2) * k, g - (box[1] + box[3]) * k + 1 - lung * 6, k, sh.face !== 'right');
+          ctx.restore();
+        }
       } else if (e.type === 'ring') {
         const k = e.t / 0.6; if (k >= 1) { e.done = true; continue; }
         ctx.save(); ctx.globalAlpha = 1 - k; ctx.strokeStyle = e.color; ctx.lineWidth = 2;
@@ -592,11 +646,12 @@
   let veilScene = 0;
   const veilSuffix = () => (veilScene ? '_s' + veilScene : '');
   const veilNext = () => { let n = 0; try { n = (+localStorage.getItem('stepquest.veil.n') || 0) + 1; localStorage.setItem('stepquest.veil.n', n); } catch (e) { n = veilScene + 1; } veilScene = n % 5; };
+  const DROP_T = 1.6;   // Tumbling's drop, seconds
   const OMNI_SFX = { stutter_field: 'spell_frost', temporal_lag: 'spell_cast', time_stitch: 'equip', second_wind: 'potion', reality_veil: 'spell_void', neural_hotwire: 'status_stun', echostep: 'spell_cast', dreamwalk: 'special_drain', psylink: 'spell_cast',
     nano_swarm: 'status_poison', air_walk: 'special_nova', forge: 'equip', reactive_camouflage: 'spell_cast', scout_hive: 'spell_cast', phase: 'spell_void', bio_fusion: 'special_nova', levitate: 'spell_cast',
     tumbling: 'spell_void', portal_slice: 'special_nova', redirect: 'spell_void', gate_shotgun: 'special_raid', portal_summon: 'spell_void', portal_cache: 'buy', anchor_point: 'spell_void', void_gate: 'spell_void' };
   const OMNI_COL = { chronomancer: '#ff4fa8', holoillusionist: '#7fd8ff', nanomancer: '#ff6bd5', voidwalker: '#ff4fa8' };
-  const OMNI_TAG = { temporal_lag: 'Sure crit', stutter_field: 'Frozen 2 turns', time_stitch: 'Gear restored', second_wind: 'Rewound', reality_veil: 'Confused 3 turns', neural_hotwire: 'Stunned', echostep: 'Doubles', dreamwalk: 'Weakened',
+  const OMNI_TAG = { temporal_lag: 'Sure crit', stutter_field: 'Frozen 2 turns', time_stitch: 'Turn undone', second_wind: 'Rewound', reality_veil: 'Confused 3 turns', neural_hotwire: 'Stunned', echostep: 'Doubles', dreamwalk: 'Weakened',
     nano_swarm: 'Swarmed', air_walk: '50% miss', forge: 'Blade ×3', reactive_camouflage: 'Camouflaged', scout_hive: 'Weak points', phase: 'Phased', bio_fusion: 'Fused', levitate: 'Floating',
     tumbling: 'Blink', redirect: 'Portal set', portal_summon: '', anchor_point: 'Anchored', gate_shotgun: '', portal_slice: '', portal_cache: '', psylink: 'Linked', void_gate: 'Escaped' };
   const OMNI_ON_ME = { temporal_lag: 1, time_stitch: 1, second_wind: 1, echostep: 1, air_walk: 1, forge: 1, reactive_camouflage: 1, phase: 1, bio_fusion: 1, levitate: 1, tumbling: 1, redirect: 1, anchor_point: 1, psylink: 1, void_gate: 1 };
@@ -829,14 +884,22 @@
         const dur = Math.min(1700, Math.max(700, an.n / (an.fps || 12) * 1000));
         if (ev.ab === 'reality_veil' && !ev.err) veilNext();
         hs.anim = ev.ab === 'reality_veil' && !ev.err ? ev.anim + veilSuffix() : ev.anim; hs.once = true; hs.f = 0; hs.melee = false;
+        if (ev.drop) {   // Tumbling: through a portal at home, out of one above the creature
+          hs.drop = { t0: performance.now() }; fx.push({ type: 'ring', x: view.hx, y: hY(), color: '#c58bff', t: 0 });
+          fx.push({ type: 'ring', x: view.ex, y: (view.enemyTop || g - 40) - 70, color: '#ff4fa8', t: -0.15 });
+        }
+        if (ev.summon === 'bomb') { fx.push({ type: 'ring', x: view.hx + 14, y: hY() - 8, color: '#c58bff', t: 0 }); fx.push({ type: 'vbomb', x0: view.hx + 14, y0: hY() - 8, x1: view.ex, y1: eY(), t: -0.05, dur: dur / 1000 * 0.5 - 0.02 }); }
+        if (ev.summon === 'beast') { const pd = G.pet(ev.beast); if (pd) WB.Assets.get(WB.sheet(pd.src || 'pet', ev.beast, 'idle').path); fx.push({ type: 'vbeast', id: ev.beast, t: 0, dur: dur / 1000 + 0.9, hits: [dur / 1000 * 0.5, dur / 1000 * 0.5 + 0.17] }); }
         WB.Sfx.play(ev.err ? 'status_stun' : OMNI_SFX[ev.ab] || 'spell_cast');
         floater(ev.err ? 'Code error!' : ev.name + '!', 'hero', 'tag');
         if (ev.overclock) { shown.hero -= ev.overclock; floater(hpText(-ev.overclock), 'hero', 'dmg'); plates(); }
         await sleep(dur * 0.5);
         if (ev.veil) { sprites.enemy.pullT = 1; WB.Sfx.play('spell_void'); }
         if (ev.dmg) { const n = (ev.hits || []).length || 1; for (let i = 0; i < n; i++) { const d = ev.hits && ev.hits[i] ? ev.hits[i].dmg : ev.dmg; fx.push({ type: 'ring', x: view.ex, y: eY(), color: OMNI_COL[S().avatar] || '#ff4fa8', t: 0 }); if (d) hurtEnemy(d, n === 1, OMNI_COL[S().avatar]); if (n > 1) await sleep(170); } }
+        if (ev.vanish) { await sleep(250); es.vanish = 1; WB.Sfx.play('spell_void'); burst(view.ex, eY(), '#c58bff', 16); floater('Into the void', 'enemy', 'tag'); }
         if (ev.heal) { fx.push({ type: 'ring', x: view.hx, y: hY(), color: '#6ee7a0', t: 0 }); healHero(ev.heal); }
         if (ev.self) { shown.hero -= ev.self; floater(hpText(-ev.self), 'hero', 'dmg'); shake = Math.max(shake, 0.6); }
+        if (ev.petHeal && ps) { shown.pet = Math.min(st.pet.max, shown.pet + ev.petHeal); floater(hpText(ev.petHeal), 'pet', 'heal'); }
         if (ev.petHurt && ps) { shown.pet -= ev.petHurt; ps.flash = 0.5; floater(hpText(-ev.petHurt), 'pet', 'dmg'); }
         if (ev.sg != null) { shown.sg = ev.sg; shown.gb = false; }
         const tag = !ev.err && OMNI_TAG[ev.ab]; if (tag) setTimeout(() => floater(tag, OMNI_ON_ME[ev.ab] ? 'hero' : 'enemy', 'tag'), 280);
@@ -845,6 +908,9 @@
       } else if (ev.type === 'anchor') {
         WB.Sfx.play('spell_void'); fx.push({ type: 'ring', x: view.hx, y: hY(), color: '#ff4fa8', t: 0 }); burst(view.hx, hY(), '#ff4fa8', 14);
         hs.anim = 'anchor_point'; hs.once = true; hs.f = 0; shown.hero = ev.heal; floater('Anchor Point!', 'hero', 'tag'); plates(); await sleep(900);
+      } else if (ev.type === 'banished') {   // 3.16.3: it loses its turn in the void, then a portal spits it back out
+        await sleep(350); floater('Lost in the void', 'enemy', 'miss'); await sleep(550);
+        es.vanish = 0; WB.Sfx.play('spell_void'); fx.push({ type: 'ring', x: view.ex, y: eY(), color: '#c58bff', t: 0 }); burst(view.ex, eY(), '#ff4fa8', 12); await sleep(450);
       } else if (ev.type === 'confusedHit') { veilNext();
         es.anim = 'attack'; es.once = true; es.f = 0; await sleep(300); floater('Confused!', 'enemy', 'tag'); hurtEnemy(ev.dmg, false, '#9fe8ff'); await sleep(450);
       } else if (ev.type === 'haste') {
