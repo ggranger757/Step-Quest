@@ -351,21 +351,22 @@
     const TRACKS = {
       app: 'music/app_theme.mp3',
       merlin: 'music/merlin.mp3',   // only while Merlin is on screen
-      // battle music rotates at random; [file, weight]: the defaults come up a bit more often (3x).
-      // The app theme is also a default battle track, so it shares a file. Battle music 7 is the same as 4.
-      battle: [['music/app_theme.mp3', 3], ['music/battle_default_1.mp3', 3], ['music/battle_default_2.mp3', 3], ['music/battle_default_3.mp3', 3],
-        ['music/battle_2.mp3', 1], ['music/battle_4.mp3', 1], ['music/battle_6.mp3', 1], ['music/battle_8.mp3', 1],
-        ['music/battle_valhalla.mp3', 1], ['music/battle_minstrel.mp3', 1], ['music/battle_elven.mp3', 1], ['music/battle_unworthy.mp3', 1]],
-      // from level 40 (D.EPIC_MUSIC_LEVEL) the bigger themes join the rotation too: Redemption and Cold Fire
-      battleEpic: [['music/battle_epic_1.mp3', 2], ['music/battle_epic_2.mp3', 2]],
+      // 3.14.1: battle music rotates through every track (a shuffled round, then a new round; never the same twice in a
+      // row). The app theme (the launch and onboarding song) is part of the round once its file is in assets/music;
+      // a track that fails to load is skipped. [file, weight]: weight is unused by the round, kept for old callers.
+      battle: [['music/battle_default.mp3', 1], ['music/battle_1.mp3', 1], ['music/battle_4.mp3', 1], ['music/app_theme.mp3', 1]],
+      battleEpic: [],
     };
     let lastBattle = null;
     // a weighted random pick that never plays the same battle track twice in a row
+    let bag = [];
+    const missing = new Set();   // tracks that failed to load this session
     const pickTrack = (list) => {
-      const pool = list.length > 1 ? list.filter(([f]) => f !== lastBattle) : list;
-      let r = Math.random() * pool.reduce((n, [, w]) => n + w, 0);
-      for (const [f, w] of pool) { r -= w; if (r <= 0) return (lastBattle = f); }
-      return (lastBattle = pool[pool.length - 1][0]);
+      const files = [...new Set(list.map(([f]) => f))].filter((f) => !missing.has(f));
+      if (!files.length) return (lastBattle = list[0][0]);
+      bag = bag.filter((f) => files.includes(f));
+      if (!bag.length) { bag = files.slice().sort(() => Math.random() - 0.5); if (bag.length > 1 && bag[0] === lastBattle) bag.push(bag.shift()); }
+      return (lastBattle = bag.shift());
     };
     let el = null, want = null, fadeT = null, oursAt = 0, primed = false;
     const pause = () => { if (!el) return; oursAt = Date.now(); el.pause(); };   // our own pauses (the 'pause' event arrives later, so it's timed)
@@ -392,7 +393,7 @@
       // anything else is tried again on the next tap
       el.addEventListener('error', () => {
         if (!want || el.dataset.src !== want.src) return;   // the silent unlock clip, or a track we already left
-        const bad = want.src; el.removeAttribute('src'); el.dataset.src = '';
+        const bad = want.src; missing.add(bad); el.removeAttribute('src'); el.dataset.src = '';
         if (want.list && (want.tries = (want.tries || 0) + 1) < 4) { want.src = pickTrack(want.list.filter(([f]) => f !== bad)); B.sync(); }
       });
       return el;
