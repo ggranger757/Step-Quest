@@ -4224,3 +4224,10 @@ html.tq-open { overflow: hidden; }
   filter: drop-shadow(1px 0 0 #17110A) drop-shadow(-1px 0 0 #17110A) drop-shadow(0 1px 0 #17110A) drop-shadow(0 -1px 0 #17110A);
 }
 :root[data-theme="light"] .shd:not(.on) .px-icon { filter: grayscale(1) drop-shadow(1px 0 0 #17110A) drop-shadow(-1px 0 0 #17110A) drop-shadow(0 1px 0 #17110A) drop-shadow(0 -1px 0 #17110A); }
+/* 3.16.7 Field guide: battle panels sit on the parchment too, so their neon labels get ink tones */
+:root[data-theme="light"] .om-cost b { color: #7A1F5C; }
+:root[data-theme="light"] .om-cost small { color: var(--dim); }
+:root[data-theme="light"] .pk-sp.ready .pk-spn { color: #7A5A00; }
+:root[data-theme="light"] .pl-sg.on .lbl { color: #1E4A7E; }
+:root[data-theme="light"] .pl-sg.broken .lbl { color: var(--danger); }
+:root[data-theme="light"] .b-plate.enemy.boss .pl-name { color: #A32A1A; }
