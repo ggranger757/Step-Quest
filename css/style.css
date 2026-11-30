@@ -4160,3 +4160,25 @@ html.tq-open { overflow: hidden; }
 .lb-chip small { grid-area: s; font-size: 9px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lb-chip.on { box-shadow: inset 0 0 0 2px var(--gold); }
 .lb-chip.on b { color: var(--gold); }
+
+/* 3.13.0: Arena and challenges */
+.dl-arena-cta { display: grid; gap: var(--s3); padding: var(--s3) var(--s4); margin: var(--s2) 0 var(--s4); }
+.dl-arena-cta p { margin: 4px 0 0; }
+.dl-near-lbl { display: block; margin-top: var(--s2); }
+.ar-avail { display: grid; grid-template-columns: auto 1fr; gap: var(--s3); align-items: start; padding: var(--s3); margin: var(--s2) 0 var(--s3); background: var(--inset, rgba(0,0,0,.25)); cursor: pointer; }
+.ar-avail input { width: 22px; height: 22px; margin: 2px 0 0; accent-color: var(--gold); }
+.ar-avail b, .ar-avail small { display: block; }
+.ar-avail small { margin-top: 2px; color: var(--muted); font-size: 13px; }
+.ar-ul { list-style: none; margin: var(--s2) 0 var(--s3); padding: 0; display: grid; gap: var(--s2); }
+.ar-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: var(--s3); align-items: center; padding: 6px var(--s3); }
+.ar-who b, .ar-who small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ar-who small { color: var(--muted); font-size: 12px; }
+.ar-av { image-rendering: pixelated; }
+.ar-inv { text-align: center; }
+.ar-inv .ar-av { width: 88px; height: 88px; margin: var(--s2) auto; display: block; }
+.ar-empty { padding: var(--s4); text-align: center; margin: var(--s2) 0 var(--s3); }
+.lb-cta { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); padding-left: 4px; }
+.lb-on { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.lb-on.yes { color: #6ee7a0; }
+.lb-on.yes::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 6px; background: #6ee7a0; vertical-align: 1px; }
+.lb-ch { min-height: 36px; }

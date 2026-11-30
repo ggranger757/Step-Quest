@@ -74,7 +74,8 @@
       // ranks, ties share (1, 2, 2, 4)
       if (!search) { let prev = null, rk = 0; rows.forEach((r, i) => { if (r[b] !== prev) { rk = i + 1; prev = r[b]; } r.rk = rk; }); }
       else await Promise.all(rows.map(async (r) => { const x = await pub(`/rest/v1/sq_leaders?select=id&${b}=gt.${+r[b] || 0}&limit=1`, { Prefer: 'count=exact' }); const k = (x.headers.get('content-range') || '').match(/\/(\d+)/); r.rk = k ? +k[1] + 1 : '–'; }));
-      cache[key] = { at: Date.now(), rows, mine, rank }; failed = false;
+      let online = new Map(); try { if (WB.Arena) online = await WB.Arena.online(); } catch (e) { /* no online marks this time */ }
+      cache[key] = { at: Date.now(), rows, mine, rank, online }; failed = false;
     } catch (e) { failed = true; }
     loading = false; paint();
   }
@@ -107,15 +108,20 @@
   const val = (r, b) => (b === 'level' ? 'Lv ' + r.level : WB.fmt(r[b] || 0));
   const head = (r, size = 40) => `<canvas class="lb-av" width="${size}" height="${size}" data-lbav="${esc(D.AVATARS.some((a) => a.id === r.avatar) ? r.avatar : 'scavenger')}" data-lbsk="${esc(r.skin || '')}" aria-hidden="true"></canvas>`;
   const chips = (r, b) => `<span class="lb-chips">${CHIPS.map(([k, l, ic]) => `<span class="lb-chip ${k === b ? 'on' : ''}">${WB.icon(ic, 1)}<b>${WB.fmt(r[k] || 0)}</b><small>${l}</small></span>`).join('')}</span>`;
+  // 3.13.0: challenge anyone on the board (it reaches them while they're online)
+  let onl = new Map();
+  const cta = (r, me) => r.id === me || !WB.Arena ? '' : `<button class="btn ${onl.has(r.id) && !onl.get(r.id) ? 'gold' : 'ghost'} sm lb-ch" type="button" data-lbch="${esc(r.id)}" data-lbname="${esc(r.name)}" aria-label="Challenge ${esc(r.name)} to a duel${onl.has(r.id) ? (onl.get(r.id) ? ' (in a battle now)' : ' (online)') : ' (offline)'}">${WB.icon('sword', 1)}${onl.has(r.id) ? (onl.get(r.id) ? 'Busy' : 'Challenge') : 'Challenge'}</button>`;
+  const status = (r, me) => r.id === me || !WB.Arena ? '' : `<span class="lb-on ${onl.has(r.id) ? 'yes' : ''}">${onl.has(r.id) ? (onl.get(r.id) ? 'In a battle' : 'Online') : 'Offline'}</span>`;
   const row = (r, b, me) => `<li class="lb-row pbox ${r.id === me ? 'me' : ''} ${r.rk <= 3 ? 'top top' + r.rk : ''}" aria-label="Rank ${r.rk}: ${esc(r.name)}, level ${r.level}${r.id === me ? ' (you)' : ''}. ${CHIPS.map(([k, l]) => l + ' ' + WB.fmt(r[k] || 0)).join(', ')}.">
       <span class="lb-top"><span class="lb-rank">${typeof r.rk === 'number' && r.rk <= 3 ? ['🥇', '🥈', '🥉'][r.rk - 1] : r.rk}</span>${head(r)}
       <span class="lb-who"><b>${esc(r.name)}${r.id === me ? '<small>You</small>' : ''}</b><small><i class="lb-dot" style="background:${D.isHex(r.color) ? r.color : '#8a84b5'}"></i>Lv ${r.level} · ${r.worlds} world${r.worlds === 1 ? '' : 's'}${r.streak ? ' · ' + r.streak + '-day streak' : ''}</small></span>
-      ${CHIPS.some(([k]) => k === b) ? '' : `<span class="lb-val">${esc(val(r, b))}</span>`}</span>${chips(r, b)}</li>`;
+      ${CHIPS.some(([k]) => k === b) ? '' : `<span class="lb-val">${esc(val(r, b))}</span>`}</span>${chips(r, b)}${r.id === me || !WB.Arena ? '' : `<span class="lb-cta">${status(r, me)}${cta(r, me)}</span>`}</li>`;
   function paint() {
     if (!root || !root.isConnected) return;
     if (!LB.on()) { root.innerHTML = '<p class="scr-note">The leaderboard isn’t connected yet.</p>'; return; }
     const m = st(), c = cache[ck(board)], me = T.me(), lbl = BOARDS.find((x) => x[0] === board);
     if (m.joined && c) live(c, me);
+    onl = (c && c.online) || new Map();
     const filters = `<div class="lb-filters"><label class="lb-f"><span class="lbl">Rank by</span><select data-lbsort>${BOARDS.map(([id, l]) => `<option value="${id}" ${board === id ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <label class="lb-f"><span class="lbl">Find a walker</span><input type="search" data-lbq maxlength="24" placeholder="Name" value="${esc(search)}" autocomplete="off" enterkeyhint="search"></label></div>`;
     const join = !m.joined ? `<div class="lb-join pbox"><h3>Join the leaderboard</h3>
@@ -128,6 +134,7 @@
     const had = root.querySelector('[data-lbq]'), focused = had && document.activeElement === had, caret = focused ? had.selectionStart : 0;
     root.innerHTML = filters + join + mine + list + foot;
     if (focused) { const q = root.querySelector('[data-lbq]'); q.focus(); try { q.setSelectionRange(caret, caret); } catch (e) { /* not a text field */ } }
+    root.querySelectorAll('[data-lbch]').forEach((b) => (b.onclick = () => { WB.Sfx.play('tap'); WB.Arena.challenge(b.dataset.lbch, b.dataset.lbname); }));
     root.querySelector('[data-lbsort]').onchange = (e) => { board = e.target.value; WB.Sfx.play('tap'); paint(); load(board); };
     root.querySelector('[data-lbq]').oninput = (e) => { clearTimeout(searchT); const v = e.target.value.trim().slice(0, 24); searchT = setTimeout(() => { if (v === search) return; search = v; paint(); load(board); }, 350); };
     const j = root.querySelector('[data-lb="join"]'); if (j) j.onclick = async () => {

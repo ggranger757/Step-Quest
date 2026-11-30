@@ -352,10 +352,10 @@
   D.SG_BREAK = 2; D.SG_BACK = 0.5;       // an emptied gauge breaks your guard for 2 turns, then it's back at half
   // Redhood Rival keeps pace with you (3.7.0): her plain attack is about D.RIVAL_PACE of your Strike, her HP about
   // D.RIVAL_HP of yours, and D.RIVAL_MIRROR of her attacks copy your last attack for exactly what you dealt.
-  D.RIVAL_PACE = 0.85; D.RIVAL_HP = 1.05; D.RIVAL_MIRROR = 0.35;   // 3.10.11: a touch tougher than you (was 0.8 and 1.0)
+  D.RIVAL_PACE = 0.92; D.RIVAL_HP = 1.15; D.RIVAL_MIRROR = 0.35;   // 3.13.0: tougher again (was 0.85 and 1.05; 0.8 and 1.0 before 3.10.11)
   // ...and the gap grows as you level: + D.rivalEdge(lvl) to her HP share (and 60% of that to her attack share),
   // from 0 at level 4 to +0.10 by level 37, so a high-level walker meets a rival who is a little stronger than they are
-  D.rivalEdge = (lvl) => Math.min(0.1, Math.max(0, lvl - 4) * 0.003);
+  D.rivalEdge = (lvl) => Math.min(0.12, Math.max(0, lvl - 4) * 0.003);   // 3.13.0: up to +0.12 (was 0.10)
   // Initiative: the chance a creature strikes first, before your opening move (never in your very first battle; the Druid always does)
   D.AMBUSH = { creature: 0.3, guardian: 0.4, boss: 0.5 };
   // Turn timer (seconds) to pick a move; when it runs out you hesitate and the creature acts. Tougher foes give you less time.
@@ -1141,10 +1141,12 @@
   // level (D.bossStats, D.rivalStats). Rewards use the same tier, so a tougher fight pays like one.
   D.walkerTier = (lvl) => Math.round((Math.max(1, lvl) - 1) * 0.65);
   D.worldTier = (w, lvl) => (w ? Math.max(w.open ? w.tier || 1 : w.tier || 0, D.walkerTier(lvl)) : 0);
+  // 3.13.0: every creature, guardian and boss is tougher: +20% HP and +15% attack (rewards stay the same)
+  D.FOE_HP = 1.2; D.FOE_ATK = 1.15;
   D.creatureStats = (cid, tier, boss) => {
     const c = D.CREATURES[cid];
-    const hp = Math.round(c.hp * (1 + 0.32 * tier) * (boss ? 1.9 : 1));
-    const atk = Math.round(c.atk * (1 + 0.24 * tier) * (boss ? 1.25 : 1));
+    const hp = Math.round(c.hp * (1 + 0.32 * tier) * (boss ? 1.9 : 1) * D.FOE_HP);
+    const atk = Math.round(c.atk * (1 + 0.24 * tier) * (boss ? 1.25 : 1) * D.FOE_ATK);
     return { hp, atk, lvl: 1 + Math.round(tier / 0.65) + (boss ? 3 : 0) };   // roughly the level the world opens at
   };
 

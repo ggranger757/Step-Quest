@@ -22,22 +22,26 @@
   DU.active = () => !!ses;
 
   // ---------- 1. Duel nearby: host or join ----------
+  // 3.13.0: World page → Duel other walker: the online Arena, or a walker next to you (QR)
   DU.open = () => {
     if (!G.battlesOpen()) return UI.toast({ kicker: 'Not yet', title: 'Duels open with battles, at level ' + D.BATTLE_LEVEL + '.', cls: 'msg' });
-    if (!L.supported()) return UI.toast({ kicker: 'Duel nearby', title: 'This browser can’t link to another phone. Try Safari or Chrome.', cls: 'msg' });
-    const r = G.duelRecord();
+    const r = G.duelRecord(), online = WB.Arena && WB.Arena.on();
     UI.sheet(`<div class="dl-sheet">
-      <span class="lbl">Duel nearby</span>
-      <h3 id="sheet-title">Battle a walker next to you</h3>
-      <p>Two phones link by scanning each other’s screen, then you fight live.</p>
+      <span class="lbl">Duel other walker</span>
+      <h3 id="sheet-title">Battle another walker</h3>
+      ${online ? `<div class="dl-arena-cta pbox"><div><b>Arena</b><p class="fine">Battle walkers anywhere, online. See who’s in the Arena and challenge them.</p></div>
+        <button class="btn gold" type="button" id="dl-arena" data-autofocus>${WB.icon('sword', 2)}Enter the Arena</button></div>` : ''}
+      <span class="lbl dl-near-lbl">Nearby</span>
+      <p>Two phones next to each other link by scanning each other’s screen, then you fight live.</p>
       <ul class="dl-tips"><li>${WB.icon('signal', 2)}<span>Be on the <b>same Wi-Fi</b>, or have one phone share a <b>hotspot</b>.</span></li>
         <li>${WB.icon('sword', 2)}<span>Battle rules, taking turns. Full HP for both; shots, potions and magic you use are spent.</span></li>
         <li>${WB.icon('coin', 2)}<span>Your first ${D.DUEL_PAID} duels a day pay coins and XP.</span></li></ul>
       <p class="fine">Your record: ${r.w} won · ${r.l} lost · ${r.d} drawn</p>
-      <div class="row"><button class="btn gold" type="button" id="dl-host" data-autofocus>${WB.icon('flag', 2)}Host a duel</button><button class="btn" type="button" id="dl-join">${WB.icon('photo', 2)}Join a duel</button></div>
+      <div class="row"><button class="btn ${online ? '' : 'gold'}" type="button" id="dl-host" ${online ? '' : 'data-autofocus'}>${WB.icon('flag', 2)}Host a duel</button><button class="btn" type="button" id="dl-join">${WB.icon('photo', 2)}Join a duel</button></div>
     </div>`, (root) => {
-      root.querySelector('#dl-host').onclick = () => { WB.Sfx.play('tap'); host(); };
-      root.querySelector('#dl-join').onclick = () => { WB.Sfx.play('tap'); join(); };
+      const ar = root.querySelector('#dl-arena'); if (ar) ar.onclick = () => { WB.Sfx.play('tap'); WB.Arena.open(); };
+      root.querySelector('#dl-host').onclick = () => { WB.Sfx.play('tap'); if (!L.supported()) return UI.toast({ kicker: 'Duel nearby', title: 'This browser can’t link to another phone. Try Safari or Chrome.', cls: 'msg' }); host(); };
+      root.querySelector('#dl-join').onclick = () => { WB.Sfx.play('tap'); if (!L.supported()) return UI.toast({ kicker: 'Duel nearby', title: 'This browser can’t link to another phone. Try Safari or Chrome.', cls: 'msg' }); join(); };
     });
   };
 
@@ -63,6 +67,16 @@
   };
   // closing the sheet before you're linked cancels the duel
   const watchClose = (root) => { const mine = ses; const mo = new MutationObserver(() => { if (ses !== mine || (mine && mine.linked)) return mo.disconnect(); if ($('#sheet').hidden) { mo.disconnect(); endSession(); } }); mo.observe($('#sheet'), { attributes: true, childList: true, subtree: true }); };
+
+  // ---------- 2c. online (3.13.0): the Arena hands over a channel relayed through the server (09c-arena.js) ----------
+  DU.online = (role, ch, foeName) => {
+    endSession();
+    const s = (ses = { role, side: role === 'host' ? 0 : 1, me: G.duelProfile(), ch, online: true });
+    UI.sheet(`<div class="dl-sheet"><span class="lbl">Arena</span><h3 id="sheet-title">Duel with ${esc(foeName || 'a walker')}</h3>
+      <p class="dl-wait" role="status" aria-live="polite">${WB.icon('signal', 2)}Connecting…</p></div>`, (root) => { watchClose(root); });
+    wire(s);
+    if (ch.open) linked(s); else linking(s);
+  };
 
   // ---------- 2a. host ----------
   async function host() {
@@ -117,7 +131,7 @@
   }
   function linking(s) {
     const p = $('#sheet-body .dl-sheet'); if (p) { const w = p.querySelector('.dl-wait') || document.createElement('p'); w.className = 'dl-wait'; w.innerHTML = WB.icon('signal', 2) + 'Linking the phones…'; p.appendChild(w); }
-    clearTimeout(s.linkT); s.linkT = setTimeout(() => { if (ses === s && !s.linked) endSession('The phones couldn’t reach each other. Get on the same Wi-Fi or a hotspot and try again.'); }, 25000);
+    clearTimeout(s.linkT); s.linkT = setTimeout(() => { if (ses === s && !s.linked) endSession(s.online ? 'Couldn’t reach the other walker. They may have left; try again.' : 'The phones couldn’t reach each other. Get on the same Wi-Fi or a hotspot and try again.'); }, s.online ? 35000 : 25000);
   }
 
   // ---------- 3. linked: say hello, then the versus card ----------

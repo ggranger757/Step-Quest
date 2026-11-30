@@ -302,7 +302,7 @@
       <button class="btn glass block map-cta" data-act="map" type="button">${WB.icon('map', 2)}<span>Open world map</span><small>${s.unlocked.length} / ${D.WORLDS.length} open</small></button>
       ${sensor}
       <div id="tq-mini-host"></div>
-      <div class="chips">${pend ? `<button class="chipbtn" data-act="pending" type="button">${WB.icon('flag', 2)}${pend} encounter${pend > 1 ? 's' : ''} waiting</button>` : ''}${daily ? `<button class="chipbtn cta" data-act="daily" type="button">${WB.icon('chest', 2)}Claim daily reward</button>` : ''}${G.battlesOpen() && WB.DuelUI ? `<button class="chipbtn" data-act="duel" type="button">${WB.icon('sword', 2)}Duel nearby</button>` : ''}</div>
+      <div class="chips">${pend ? `<button class="chipbtn" data-act="pending" type="button">${WB.icon('flag', 2)}${pend} encounter${pend > 1 ? 's' : ''} waiting</button>` : ''}${daily ? `<button class="chipbtn cta" data-act="daily" type="button">${WB.icon('chest', 2)}Claim daily reward</button>` : ''}${G.battlesOpen() && WB.DuelUI ? `<button class="chipbtn" data-act="duel" type="button">${WB.icon('sword', 2)}Duel other walker</button>` : ''}</div>
       ${obj ? `<button class="objective pbox card" data-act="tasks" data-mt="${obj.tab || 'today'}" type="button">
         <span class="obj-head"><span class="lbl">Next objective</span><span class="obj-reward">${WB.esc(obj.t.reward ? G.rewardText(obj.t.reward) : '')}</span></span>
         <span class="obj-title">${WB.esc(WB.unitText(obj.t.title))}</span>
