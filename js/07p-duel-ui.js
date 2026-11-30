@@ -23,8 +23,10 @@
 
   // ---------- 1. Duel nearby: host or join ----------
   // 3.13.0: World page → Duel other walkers: the online Arena, or a walker next to you (QR)
-  DU.open = () => {
+  // 3.15.1: when you're available in the Arena, this goes straight there (the Arena has a button back to Nearby)
+  DU.open = (opt = {}) => {
     if (!G.battlesOpen()) return UI.toast({ kicker: 'Not yet', title: 'Duels open with battles, at level ' + D.BATTLE_LEVEL + '.', cls: 'msg' });
+    if (!opt.nearby && WB.Arena && WB.Arena.on() && WB.Arena.inArena()) return WB.Arena.open();
     const r = G.duelRecord(), online = WB.Arena && WB.Arena.on();
     UI.sheet(`<div class="dl-sheet">
       <span class="lbl">Duel other walkers</span>

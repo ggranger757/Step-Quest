@@ -127,7 +127,7 @@
     const join = !m.joined ? `<div class="lb-join pbox"><h3>Join the leaderboard</h3>
         <p class="sd">Posting shares your walker’s name (${esc(LB.payload().name)}), look and level, plus your steps, best day, streak, battles won, guardians, bosses, artifacts, worlds, eggs hatched and territory. It updates on its own; leave anytime and your row is deleted.</p>
         <button class="btn gold" type="button" data-lb="join">Post my stats</button></div>` : '';
-    const mine = m.joined && !search && c && c.mine ? `<div class="lb-mine"><p class="lbl">Your rank · ${esc(lbl[1])}</p><ol class="lb-ol">${row({ ...c.mine, rk: c.rank || '–' }, board, me)}</ol></div>` : '';
+    const mine = m.joined && !search && c && c.mine && !c.rows.some((r) => r.id === me) ? `<div class="lb-mine"><p class="lbl">Your rank · ${esc(lbl[1])}</p><ol class="lb-ol">${row({ ...c.mine, rk: c.rank || '–' }, board, me)}</ol></div>` : '';
     const list = c ? (c.rows.length ? `<ol class="lb-ol">${c.rows.map((r) => row(r, board, me)).join('')}</ol>` : `<p class="lb-empty pbox">${search ? 'No walker named “' + esc(search) + '” on the board.' : 'No one has posted yet. Be the first!'}</p>`)
       : `<p class="lb-wait">${loading ? 'Loading…' : ''}</p>`;
     const foot = `<div class="lb-foot"><span class="lbl">${failed ? 'Can’t reach the leaderboard. Showing what was loaded last.' : c ? (search ? 'Matching “' + esc(search) + '” · ' : 'Top 50 · ') + 'ranked by ' + esc(lbl[1].toLowerCase()) : ''}${m.err ? ' · Last post failed: ' + esc(m.err) : ''}</span>${m.joined ? '<button class="btn ghost sm" type="button" data-lb="leave">Leave</button>' : ''}</div>`;

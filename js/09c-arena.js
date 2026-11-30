@@ -146,7 +146,9 @@
     let timer = 0, rows = null, failed = false;
     UI.sheet(`<div class="dl-sheet ar"><span class="lbl">Duel other walkers</span><h3 id="sheet-title">Arena</h3>
       <label class="ar-avail"><input type="checkbox" id="ar-on" ${A.inArena() ? 'checked' : ''}><span><b>Available for challenges</b><small>Others in the Arena can see you and challenge you while Step Quest is open.</small></span></label>
-      <div id="ar-list" aria-live="polite"></div><p class="fine">Live duels with battle rules, taking turns. Your first ${D.DUEL_PAID} duels a day pay coins and XP.</p></div>`, (root) => {
+      <div id="ar-list" aria-live="polite"></div><p class="fine">Live duels with battle rules, taking turns. Your first ${D.DUEL_PAID} duels a day pay coins and XP.</p>
+      <button class="btn ghost block" type="button" id="ar-near">${WB.icon('photo', 2)}Duel someone next to you (QR)</button></div>`, (root) => {
+      root.querySelector('#ar-near').onclick = () => { WB.Sfx.play('tap'); clearInterval(timer); WB.DuelUI.open({ nearby: true }); };
       const list = root.querySelector('#ar-list'), me = T.me();
       const paint = () => {
         if (!root.isConnected) return clearInterval(timer);
