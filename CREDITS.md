@@ -90,3 +90,9 @@ The Neon City parallax world (`assets/bg/neoncity`, rebuilt by `tools/add_neon_c
 
 - `js/vendor/qrcode.js`: QR Code Generator for JavaScript by Kazuhiko Arase (kazuhikoarase/qrcode-generator), MIT License. See `js/vendor/LICENSE-qrcode-generator.txt`. "QR Code" is a registered trademark of DENSO WAVE INCORPORATED.
 - `js/vendor/jsqr.js`: jsQR by Cosmo Wolfe (cozmo/jsQR), Apache License 2.0. See `js/vendor/LICENSE-jsqr.txt`. Used only where the browser has no built-in barcode reader.
+
+## Battle music (3.14.1–3.14.2)
+- `assets/music/battle_default.mp3`, `battle_1.mp3`, `battle_4.mp3`: supplied by the Step Quest owner.
+- 10 original tracks composed and synthesized for Step Quest with `tools/make_music.py` (no samples):
+  dark synthwave: Night Shift, Cold Signal, Glass Hours, Velvet Static, Afterimage (`dw_*.mp3`);
+  cyberpunk chiptune: Chrome District, Data Heist, Neon Dungeon, Byte Runner, Overclock (`cp_*.mp3`).

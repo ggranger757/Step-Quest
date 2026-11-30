@@ -354,7 +354,10 @@
       // 3.14.1: battle music rotates through every track (a shuffled round, then a new round; never the same twice in a
       // row). The app theme (the launch and onboarding song) is part of the round once its file is in assets/music;
       // a track that fails to load is skipped. [file, weight]: weight is unused by the round, kept for old callers.
-      battle: [['music/battle_default.mp3', 1], ['music/battle_1.mp3', 1], ['music/battle_4.mp3', 1], ['music/app_theme.mp3', 1]],
+      // 3.14.2: plus 10 originals made for Step Quest (tools/make_music.py): 5 dark synthwave (dw_) and 5 cyberpunk chiptune (cp_)
+      battle: [['music/battle_default.mp3', 1], ['music/battle_1.mp3', 1], ['music/battle_4.mp3', 1], ['music/app_theme.mp3', 1],
+        ['music/dw_night_shift.mp3', 1], ['music/dw_cold_signal.mp3', 1], ['music/dw_glass_hours.mp3', 1], ['music/dw_velvet_static.mp3', 1], ['music/dw_afterimage.mp3', 1],
+        ['music/cp_chrome_district.mp3', 1], ['music/cp_data_heist.mp3', 1], ['music/cp_neon_dungeon.mp3', 1], ['music/cp_byte_runner.mp3', 1], ['music/cp_overclock.mp3', 1]],
       battleEpic: [],
     };
     let lastBattle = null;
