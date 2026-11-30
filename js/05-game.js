@@ -485,7 +485,7 @@
       const c = D.CREATURES[e.creature];
       if (c.aggressive && !G.battlesOpen()) {   // too early to fight: it can only be shooed off or snuck past
         e.text = 'A ' + c.name + ' ' + c.verb + '! Battles unlock at level ' + D.BATTLE_LEVEL + '.';
-        e.choices = G.shooChoices(e);
+        e.choices = [G.sneakChoice(e)];
       } else if (c.aggressive) {
         e.aggressive = true;
         e.text = e.rival ? c.name + ' ' + c.verb + '. “Still walking? Prove it.”' : 'A ' + c.name + ' ' + c.verb + '!';
@@ -495,10 +495,10 @@
           e.mob = Array.from({ length: n - 1 }, () => WB.pick(hostile));
           e.text = 'A mob of ' + n + ' attacks! ' + [e.creature, ...e.mob].map((id) => D.CREATURES[id].name).join(', ') + '.';
         }
-        e.choices = [{ id: 'battle', label: 'Battle', hint: (e.mob ? 'Mob of ' + (e.mob.length + 1) + ' · ' : '') + 'Lv ' + (e.rival ? D.rivalStats(s.level) : D.creatureStats(e.creature, D.worldTier(w, s.level))).lvl }, { id: 'avoid', label: e.rival ? 'Walk away' : 'Avoid it', hint: e.rival ? 'She’ll be back' : 'Walk on' }];
-      } else {
+        e.choices = [{ id: 'battle', label: 'Battle', hint: (e.mob ? 'Mob of ' + (e.mob.length + 1) + ' · ' : '') + 'Lv ' + (e.rival ? D.rivalStats(s.level) : D.creatureStats(e.creature, D.worldTier(w, s.level))).lvl }, G.sneakChoice(e)];
+      } else {   // 3.16.5: every creature is Battle or Sneak past (no more Shoo it off)
         e.text = 'A ' + c.name + ' ' + c.verb + '.';
-        e.choices = G.shooChoices(e);
+        e.choices = [{ id: 'battle', label: 'Battle', hint: 'Lv ' + D.creatureStats(e.creature, D.worldTier(w, s.level)).lvl }, G.sneakChoice(e)];
       }
     } else if (type === 'merlin') {   // Merlin swoops down with an egg for your nest
       G.merlin().at = Date.now();
@@ -612,6 +612,9 @@
     const r = G.shooReward(), p = Math.round(G.shooChance() * 100);
     return [{ id: 'shoo', label: 'Shoo it off', hint: p + '% · +' + r.xp + ' XP, +' + r.coins + ' coins' }, { id: 'sneak', label: 'Sneak past', hint: 'Safe · no XP' }];
   };
+  // 3.16.5: sneaking past a creature costs XP: 100 at level 1, +10 a level after that (never takes you below 0 XP in your level)
+  G.sneakCost = () => 100 + 10 * Math.max(0, S().level - 1);
+  G.sneakChoice = (e) => ({ id: 'sneak', label: 'Sneak past', hint: '−' + WB.fmt(G.sneakCost()) + ' XP' + (e && e.rival ? ' · she’ll be back' : '') });
   G.resolve = (e, choice) => {
     const s = S(), out = { text: '', reward: {}, anim: null };
     const lvl = s.level;
@@ -668,7 +671,6 @@
         else { out.reward = { coins: 20 }; out.text = 'Your nest is full. You leave it and find a few coins nearby.'; }
         break;
       }
-      case 'creature:avoid': out.text = 'You give it a wide berth and keep walking.'; out.anim = 'leave'; break;
       case 'creature:shoo': {
         out.anim = 'fight';
         if (Math.random() >= G.shooChance()) {   // it bites back: some HP, nothing gained (never knocks you out)
@@ -685,11 +687,14 @@
         out.newKind = first ? e.creature : null;
         break;
       }
-      case 'creature:sneak':   // safe, no XP; now and then you find what it was guarding
+      case 'creature:avoid':
+      case 'creature:sneak': {   // 3.16.5: you get by, but it costs you XP
         out.anim = 'leave';
-        if (Math.random() < D.SNEAK_FIND) { out.reward = { coins: 4 + Math.round(lvl / 2) }; out.text = 'You slip past unnoticed, and find a few coins it was sitting on.'; }
-        else out.text = 'You slip past unnoticed.';
+        const lost = Math.min(Math.max(0, s.xp || 0), G.sneakCost()); s.xp = (s.xp || 0) - lost; out.xpLost = lost;
+        const nm = D.CREATURES[e.creature] ? D.CREATURES[e.creature].name : 'it';
+        out.text = (e.rival ? 'You duck off the road and wait. ' + nm + ' walks on by. She’ll be back.' : 'You sneak past the ' + nm + '.') + (lost ? ' Creeping around costs you ' + WB.fmt(lost) + ' XP.' : ' You had no XP to lose this time.');
         break;
+      }
       case 'chest:open': {
         out.anim = 'open';
         out.reward = { coins: 10 + Math.floor(Math.random() * 16) + lvl };
