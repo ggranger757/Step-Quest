@@ -464,6 +464,45 @@
     // 3.10.3: event walkers (D.EVENTS): any level, sold only while the event runs; once bought they're yours for good
     { id: 'santa', name: 'Santa', role: 'Ho-ho-hoofs it one chimney at a time.', thumb: 0.82, req: { cost: 5000, event: 'xmas' } },   // thumb: a stout sprite, drawn smaller in its Shop card
   ];
+  // 3.16.0: the Technomancers (Children of Zyxth), a private preview. They exist only on a phone that has opened Step
+  // Quest once with ?omnibox=<code>; the code itself is never in the source, only its SHA-256. ?omnibox=off removes them.
+  // Their battle move is the OmniBox (js/05t-omnibox.js), not a weapon special.
+  const sha256 = (str) => {   // a small synchronous SHA-256 (hex) for the unlock check
+    const K = [0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2];
+    const b = Array.from(new TextEncoder().encode(str)), l = b.length * 8; b.push(0x80); while (b.length % 64 !== 56) b.push(0);
+    for (let i = 7; i >= 0; i--) b.push(i >= 4 ? 0 : (l >>> (i * 8)) & 255);
+    let hs = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+    const r = (x, n) => (x >>> n) | (x << (32 - n));
+    for (let o = 0; o < b.length; o += 64) {
+      const w = new Array(64);
+      for (let i = 0; i < 16; i++) w[i] = (b[o + i * 4] << 24) | (b[o + i * 4 + 1] << 16) | (b[o + i * 4 + 2] << 8) | b[o + i * 4 + 3];
+      for (let i = 16; i < 64; i++) { const s0 = r(w[i - 15], 7) ^ r(w[i - 15], 18) ^ (w[i - 15] >>> 3), s1 = r(w[i - 2], 17) ^ r(w[i - 2], 19) ^ (w[i - 2] >>> 10); w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0; }
+      let [A, B2, C, D2, E, F, G2, H2] = hs;
+      for (let i = 0; i < 64; i++) {
+        const t1 = (H2 + (r(E, 6) ^ r(E, 11) ^ r(E, 25)) + ((E & F) ^ (~E & G2)) + K[i] + w[i]) | 0, t2 = ((r(A, 2) ^ r(A, 13) ^ r(A, 22)) + ((A & B2) ^ (A & C) ^ (B2 & C))) | 0;
+        H2 = G2; G2 = F; F = E; E = (D2 + t1) | 0; D2 = C; C = B2; B2 = A; A = (t1 + t2) | 0;
+      }
+      hs = hs.map((v, i) => (v + [A, B2, C, D2, E, F, G2, H2][i]) | 0);
+    }
+    return hs.map((v) => (v >>> 0).toString(16).padStart(8, '0')).join('');
+  };
+  D.LABS_TM = (() => {
+    const KEY = 'stepquest.labs.tm', HASH = '07806b600a9c28fc6a496879b176d6ef0833ad0f0b08ea003d8d2aebb27a4d55';
+    try {
+      const q = new URLSearchParams(location.search).get('omnibox');
+      if (q === 'off') localStorage.removeItem(KEY);
+      else if (q && sha256(q) === HASH) { localStorage.setItem(KEY, '1'); D.LABS_TM_NEW = true; }
+      if (q != null) history.replaceState(null, '', location.pathname + location.hash);   // the code never stays in the address bar
+      return localStorage.getItem(KEY) === '1';
+    } catch (e) { return false; }
+  })();
+  D.TECHNOMANCERS = ['chronomancer', 'holoillusionist', 'nanomancer', 'voidwalker'];
+  if (D.LABS_TM) D.AVATARS.push(
+    { id: 'chronomancer', name: 'Chronomancer', role: 'Temporaltext: bends time to dodge, freeze and undo wounds.', req: { cost: 0 }, omni: true, labs: true },
+    { id: 'holoillusionist', name: 'Holoillusionist', role: 'Whisper: veils, false senses and phantom doubles.', req: { cost: 0 }, omni: true, labs: true },
+    { id: 'nanomancer', name: 'Nanomancer', role: 'Nanohive: swarms, forged blades and a body fused with bots.', req: { cost: 0 }, omni: true, labs: true },
+    { id: 'voidwalker', name: 'Voidwalker', role: 'Foldspeak: portals that cut, cache, redirect and escape.', req: { cost: 0 }, omni: true, labs: true });
+
   // Seasonal events: a walker or pet (cat + item) on sale from `from` to `until` (both days included, the phone's local
   // date). Before `from` it isn't in the app at all. When it starts, players see the offer once (07r-events-ui.js);
   // when it ends, it leaves the Shop for good, and anyone who bought it keeps it. lights: Christmas lights on its card.

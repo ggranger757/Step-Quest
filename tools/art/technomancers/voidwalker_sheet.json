@@ -1,0 +1,85 @@
+{
+ "frame_width": 128,
+ "frame_height": 128,
+ "ground_y": 124,
+ "facing": "right",
+ "animations": [
+  {
+   "name": "idle",
+   "row": 0,
+   "frames": 8,
+   "fps": 8,
+   "loop": true
+  },
+  {
+   "name": "walk",
+   "row": 1,
+   "frames": 8,
+   "fps": 9,
+   "loop": true
+  },
+  {
+   "name": "run",
+   "row": 2,
+   "frames": 8,
+   "fps": 12,
+   "loop": true
+  },
+  {
+   "name": "gate_shotgun",
+   "row": 3,
+   "frames": 16,
+   "fps": 12,
+   "loop": false
+  },
+  {
+   "name": "tumbling",
+   "row": 4,
+   "frames": 16,
+   "fps": 12,
+   "loop": false
+  },
+  {
+   "name": "void_gate",
+   "row": 5,
+   "frames": 12,
+   "fps": 10,
+   "loop": false
+  },
+  {
+   "name": "redirect",
+   "row": 6,
+   "frames": 14,
+   "fps": 12,
+   "loop": false
+  },
+  {
+   "name": "portal_summon",
+   "row": 7,
+   "frames": 14,
+   "fps": 12,
+   "loop": false
+  },
+  {
+   "name": "portal_cache",
+   "row": 8,
+   "frames": 12,
+   "fps": 12,
+   "loop": false
+  },
+  {
+   "name": "portal_slice",
+   "row": 9,
+   "frames": 10,
+   "fps": 12,
+   "loop": false
+  },
+  {
+   "name": "anchor_point",
+   "row": 10,
+   "frames": 14,
+   "fps": 12,
+   "loop": false
+  }
+ ]
+}

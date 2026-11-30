@@ -37,6 +37,7 @@
       weapon: (() => { const eq = G.equipped('ranged') || D.WEAPONS[0]; return G.ammo(eq.id) > 0 ? eq : (s.owned.weapons || []).map((id) => D.weaponById[id]).find((w) => w && w.slot === 'ranged' && G.ammo(w.id) > 0) || eq; })(), melee: G.equipped('melee') || D.weaponById.sw_rusty, brokenMelee: null, shield: G.equipped('shield'),
       cooldown: 0, cds: {},   // cds: the recharge left on ranged weapons you switched away from (switching never skips a recharge)
       special: { ...G.special(), charge: 0, unlocked: G.specialUnlocked() },
+      omni: B.omniState ? B.omniState(s.avatar) : null,   // 3.16.0: a Technomancer's OmniBox (05t-omnibox.js)
       magic: D.MAGIC.filter((m) => m.kind === 'battle' && (s.owned.magic || []).includes(m.id) && G.uses(m.id) > 0).map((m) => m.id), mused: {}, magicTurn: 0,   // battle magic: once per battle each, one per turn, and each cast spends one from its pack
       perks: new Set(G.charms().map((id) => D.magicById[id].perk)), charmIds: G.charms(),   // worn charms (each spends one battle when the fight ends)
     };
@@ -237,6 +238,7 @@
       if (e.hp <= 0) return win(st, events);
       return finish(events);
     }
+    (h.hpHist = h.hpHist || []).push(h.hp); if (h.hpHist.length > 4) h.hpHist.shift();   // for Second Wind
     if (h.stun > 0 && move !== 'potion') {   // stunned: this turn is lost (a potion still works)
       h.stun--;
       events.push({ who: 'hero', type: 'hstun', text: 'You’re stunned and lose your turn!' });
@@ -248,14 +250,17 @@
       let extra = '';
       for (let i = 0; i < n && e.hp > 0; i++) {
         let base = h.atk * m.power * G.wearF(m.id) * mult * magicMult;
+        if (h.forge > 0) { base *= 1.5; ev.forged = true; }   // a Nanomancer's forged blade
         if (m.effect === 'first' && st.turn === 1) base *= 1.5;
         if (m.effect === 'execute' && e.hp < e.max * 0.3) base *= 2;
-        const crit = Math.random() < 0.12 + (m.effect === 'crit' ? m.chance : 0) + (P.has('crit') ? 0.08 : 0);
+        const crit = (h.sureCrit > 0 && i === 0) || Math.random() < 0.12 + (m.effect === 'crit' ? m.chance : 0) + (P.has('crit') ? 0.08 : 0) + (h.scouted ? 0.12 : 0);
         if (crit) base *= (m.critMult || 1.6) + (P.has('critdmg') ? 0.5 : 0);
         const before = ev.dmg || 0;
         strikeEnemy(st, hit(base), ev, !!m.pierce || (P.has('pierce') && Math.random() < 0.3));
         ev.hits.push({ dmg: ev.dmg - before, crit });
       }
+      if (h.sureCrit > 0) h.sureCrit--;
+      if (h.forge > 0) { h.forge--; if (!h.forge) extra += ' The forged blade crumbles back into nanobots.'; }
       wearOut(st, m, 'strike', ev);
       if (STATUS.includes(m.effect) && e.hp > 0 && Math.random() < m.chance) extra = inflict(st, m.effect);
       let heal = 0;
@@ -365,6 +370,12 @@
       ev.text = (ev.text || p.name + '.') + (ev.left ? ' ' + ev.left + ' left.' : ' That was your last one.');
       events.push(ev);
       }
+    } else if (move === 'omni') {   // 3.16.0: an OmniBox ability (05t-omnibox.js); a failed check means no turn is used
+      if (!st.omni || !B.omniCast) return events;
+      const r = B.omniCast(st, arg, events, { strikeEnemy, inflict, hit, mult, petSpecial, finish, win });
+      if (r === false) return events;
+      if (r === 'end') return finish(events);
+      if (r === 'won') return win(st, events);
     } else if (move === 'flee') {
       const ok = Math.random() < (P.has('flee') ? (e.nemesis ? 0.6 : e.boss ? 0.7 : 1) : (e.nemesis ? 0.35 : e.boss ? 0.45 : 0.75));
       events.push({ who: 'hero', type: 'flee', ok, text: ok ? 'You got away.' : 'You couldn’t get away!' });
@@ -377,7 +388,7 @@
     }
     // your pet acts after your move: attackers dart in, shooters fire, healers heal you (guardians act when you're hit)
     const pet = st.pet;
-    if (pet && pet.hp > 0 && e.hp > 0 && ['strike', 'throw', 'special', 'defend', 'potion'].includes(move)) {
+    if (pet && pet.hp > 0 && e.hp > 0 && ['strike', 'throw', 'special', 'defend', 'potion', 'omni'].includes(move)) {
       pet.charge = Math.min(D.PET_SP_EVERY, pet.charge + 1);
       const hurt = (h.hp > 0 && h.hp < h.max) || pet.hp < pet.max;
       // its special, when charged (a healer waits until someone is hurt)
@@ -429,6 +440,10 @@
       events.push({ who: 'enemy', type: 'eflee', ok, text: ok ? e.name + ' turns tail and runs away!' : e.name + ' tries to run, but you cut it off!' });
       if (ok) { if (nextFoe(st, events)) return endRound(st, events); st.over = true; st.result = 'escaped'; return finish(events); }
     }
+    else if (e.confused > 0 && (e.confused--, Math.random() < 0.6)) {   // 3.16.0: lost in a Reality Veil
+      if (Math.random() < 0.3) { const d = Math.max(1, Math.round(e.atk * 0.5)); e.hp = Math.max(0, e.hp - d); events.push({ who: 'enemy', type: 'confusedHit', dmg: d, text: e.name + ' lashes out at an illusion and hits itself for ' + d + '!' }); }
+      else events.push({ who: 'enemy', type: 'miss', confused: true, text: e.name + ' swings at a phantom inside the veil and misses.' });
+    }
     else if (st.turn % every === every - 1) { e.charging = true; events.push({ who: 'enemy', type: 'charge', text: e.name + ' is gathering power for ' + mv.special[0] + '. Defend!' }); }
     else {
       const r = Math.random(), mw = mv.mw || 0.33, dch = e.ability === 'ward' ? 0.22 : 0.12;
@@ -442,6 +457,7 @@
       else if (r > (e.nemesis ? 0.97 : 0.94)) events.push({ who: 'enemy', type: 'miss', text: e.name + ' attacks and misses.' });
       else events.push(enemyHit(st, 1, 'attack'));
     }
+    if (e.haste > 0 && h.hp > 0 && e.hp > 0 && !e.stun && !e.freeze) { e.haste--; events.push({ who: 'enemy', type: 'haste', text: 'The broken Stutter Field speeds ' + e.name + ' up: it attacks again!' }); events.push(enemyHit(st, 1, 'attack')); }   // 3.16.0
     if (h.hp > 0) backline(st, events);        // the rest of a mob joins in
     if (e.hp <= 0) return win(st, events);     // reversed or countered to death
 
@@ -459,6 +475,11 @@
       if (h[k] > 0 && h.hp > 1) { const d = Math.min(h.hp - 1, Math.max(1, Math.round(h.max * frac))); h.hp -= d; h[k]--; events.push({ who: 'hero', type: 'hdot', dot: k, dmg: d, text: label + d + ' damage.' + (k === 'venom' && h[k] ? ' ' + h[k] + ' more turn' + (h[k] > 1 ? 's' : '') + '.' : '') }); }
       else if (h[k] > 0) h[k]--;
     }
+    if (e.hp > 0 && e.nano && e.nano.t > 0) {   // 3.16.0: a Nano Swarm takes it apart from the inside (ignores armor)
+      const d = Math.max(2, e.nano.d); e.hp = Math.max(0, e.hp - d); e.nano.t--;
+      events.push({ who: 'enemy', type: 'dot', dot: 'nano', dmg: d, text: 'The Nano Swarm disassembles ' + e.name + ' for ' + d + '.' + (e.nano.t ? '' : ' The swarm returns to your OmniBox.') });
+    }
+    if (st.omni && B.omniRound) B.omniRound(st, events);
     if (h.weak > 0) h.weak--;
     if (h.clone > 0) h.clone--;
     if (h.tome > 0) h.tome--;
@@ -545,6 +566,14 @@
     const ev = { who: 'enemy', type: kind, combo, name: kind === 'magic' ? e.moves.magic[0] : kind === 'special' ? e.moves.special[0] : '' };
     const lead0 = kind === 'special' ? (combo ? ev.name + ' hits again.' : e.name + ' unleashes ' + ev.name + '!') : kind === 'magic' ? e.name + ' uses ' + ev.name + '.' : e.name + ' attacks.';
     if (h.dodge > 0) { h.dodge--; ev.dmg = 0; ev.dodged = true; ev.text = lead0 + ' Lucky Clover: you dodge it!'; return ev; }
+    // 3.16.0: OmniBox defences: a chance to slip the hit (Temporal Lag, camouflage, Levitate...), and Redirect
+    if (h.evade && h.evade.n > 0) { const E = h.evade; E.n--; if (!E.n) h.evade = null; if (Math.random() < E.p) { ev.dmg = 0; ev.dodged = true; ev.evaded = E.why; ev.text = lead0 + ' ' + E.why + ': it misses you!'; return ev; } }
+    if (h.redirect) {
+      h.redirect = false;
+      const back = Math.max(1, hit(e.atk * power * (e.weaken > 0 ? 0.6 : 1)));
+      e.hp = Math.max(0, e.hp - back); ev.dmg = 0; ev.redirected = back;
+      ev.text = lead0 + ' A Redirect portal swallows it and spits it back: ' + e.name + ' takes ' + back + '!'; return ev;
+    }
     if (h.clone > 0) { ev.dmg = 0; ev.clone = true; ev.text = lead0 + ' It hits your copy instead. The copy flickers but holds.'; return ev; }
     // sometimes a creature goes for your pet instead (attackers and healers don't hide behind you)
     if (pet && pet.hp > 0 && pet.role !== 'guard' && !quake && kind !== 'special' && Math.random() < D.PET_TARGET) {
@@ -648,6 +677,11 @@
     return finish(events);
   }
   function lose(st, events) {
+    if (st.hero.anchor) {   // 3.16.0: a Voidwalker's Anchor Point pulls you back
+      st.hero.anchor = false; st.hero.hp = Math.max(1, Math.round(st.hero.max * 0.3));
+      events.push({ who: 'hero', type: 'anchor', heal: st.hero.hp, text: 'Anchor Point! Foldspeak yanks you back through a portal with ' + st.hero.hp + ' HP.' });
+      return finish(events);
+    }
     if (st.perks.has('revive') && !st.revived) {   // the Ember Heart: one knockout per battle is shrugged off
       st.revived = true; st.hero.hp = 1;
       events.push({ who: 'hero', type: 'revive', text: 'Ember Heart: you refuse to fall and stand back up with 1 HP!' });

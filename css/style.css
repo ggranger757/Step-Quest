@@ -4187,3 +4187,22 @@ html.tq-open { overflow: hidden; }
 /* 3.14.0: quests from people on the road */
 .q-sub { display: flex; justify-content: space-between; align-items: baseline; margin: var(--s3) 0 var(--s2); font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .task.meet .t-sub { color: var(--gold); }
+
+/* 3.16.0: the OmniBox (Technomancers) */
+.omni-btn .sp-gauge i { background: linear-gradient(90deg, #ff4fa8, #7fd8ff); }
+.battle .b-actions.items.gear.omni, .b-actions.items.gear.omni { grid-template-columns: minmax(0, 1fr); }
+.b-actions.omni .om-head { grid-column: 1 / -1; }
+.b-actions .btn.om-ab { display: grid; grid-template-columns: minmax(0, 1fr) auto; min-height: 56px; padding: 8px var(--s3); }
+.battle .b-actions.omni .btn.om-ab .bt small, .battle .b-actions.omni .btn.om-ab .om-cost small { text-transform: none; letter-spacing: 0; font: 400 12px/1.3 var(--label); }
+.om-head { display: grid; grid-template-columns: 1fr auto; gap: 4px var(--s2); align-items: center; padding: 6px 8px; background: #120d22; box-shadow: inset 0 0 0 2px #ff4fa8; }
+.om-lang { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: #ff9bd0; }
+.om-an { font-size: 12px; color: #e8e2ff; }
+.om-bar { grid-column: 1 / -1; height: 6px; background: #2a2142; }
+.om-bar i { display: block; height: 100%; background: linear-gradient(90deg, #ff4fa8, #7fd8ff); }
+.om-ai { grid-column: 1 / -1; margin: 2px 0 0; font-size: 12px; line-height: 1.35; color: #9fe8ff; }
+.om-ai::before { content: 'OmniBox AI › '; color: #ff9bd0; }
+.om-ab { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; text-align: left; gap: var(--s2); }
+.om-cost { display: grid; justify-items: end; line-height: 1.1; }
+.om-cost b { font-size: 15px; color: #ff9bd0; }
+.om-cost small { font-size: 10px; color: #b8b0d8; white-space: nowrap; }
+.om-ab.oc .om-cost b { color: #ff6b5b; }

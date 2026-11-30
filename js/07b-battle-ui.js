@@ -252,9 +252,11 @@
       }
     }
     // hero (on a Strike the equipped melee weapon pops up over the head instead of being drawn in the hand)
-    const hs = sprites.hero, hsh = WB.sheet('av', s.avatar, hs.anim === 'down' ? 'death' : hs.anim), himg = WB.Assets.ok(hsh.path);
+    // 3.16.0: a Holoillusionist holds the Reality Veil bubble while the creature is lost in it
+    const veilOn = !!(st && st.omni && st.omni.cls === 'holoillusionist' && st.enemy.confused > 0 && st.enemy.hp > 0);
+    const hs = sprites.hero, hsh = WB.sheet('av', s.avatar, hs.anim === 'down' ? 'death' : hs.anim === 'idle' && veilOn ? 'reality_veil_hold' : hs.anim), himg = WB.Assets.ok(hsh.path);
     if (himg) {
-      step(hs, hsh, dt, hs.anim === 'idle' ? 7 : 12);
+      step(hs, hsh, dt, hs.anim === 'idle' && !veilOn ? 7 : 12);
       ease(hs, dt);
       const sz = hsh.fs * hsh.scale, f = Math.min(hsh.n - 1, Math.floor(hs.f)), dx = view.hx - sz / 2 + hs.adv - Math.round(Math.pow(Math.min(1, hs.enter), 2) * view.W * 0.5), dy = g - sz + hsh.scale;
       if (st && st.hero.clone > 0) {   // the Illusion Ring's copy, a step behind and shimmering
@@ -299,7 +301,9 @@
       const sc = (cdef.scale || 1) * (st && st.enemy.boss ? 1.25 : 1), sz = esh.fs * sc, f = Math.min(esh.n - 1, Math.floor(es.f)), dy = g - sz + 1;
       if (es.run) { es.runX = (es.runX || 0) + dt * 220; es.fade = Math.max(0, 1 - es.runX / 160); }   // running off the stage
       ease(es, dt);
-      const ex0 = view.ex; view.ex += Math.round(es.runX || 0) - Math.round(es.adv) + Math.round(Math.pow(Math.min(1, es.enter), 2) * view.W * 0.5);
+      // Reality Veil drags it across the field into your bubble (and lets it go when the illusion ends)
+      es.pull = (es.pull || 0) + ((veilOn ? Math.max(0, view.ex - view.hx - 14) : 0) - (es.pull || 0)) * Math.min(1, dt * (veilOn ? 2.2 : 3));
+      const ex0 = view.ex; view.ex += Math.round(es.runX || 0) - Math.round(es.adv) - Math.round(es.pull) + Math.round(Math.pow(Math.min(1, es.enter), 2) * view.W * 0.5);
       if (es.anim === 'death') es.fade = Math.max(0, es.fade - dt * (es.f >= esh.n - 1 ? 1.4 : 0.35));
       ctx.globalAlpha = es.fade;
       const E = st && st.enemy;
@@ -461,6 +465,18 @@
       el.innerHTML = sec('Ranged · Throw / Shoot / Cast', rng) + sec('Battle magic · instant, once per battle', mag) + sec('Melee · Strike', melee) + sec('Shield · Defend', shd) + sec('Pet · swap once a turn, free', pets) + `<button class="btn ghost back" type="button" data-b="back">Back</button>`;
       el.querySelectorAll('canvas[data-pid]').forEach((c) => { try { const pd = G.pet(c.dataset.pid); WB.paintThumb(c, { kind: pd.src || 'pet', id: pd.id }); } catch (e) { /* a missing picture never blocks the menu */ } });
       el.querySelectorAll('canvas[data-wid]').forEach((c) => WB.UI.paintWeapon(c, c.dataset.wid));
+    } else if (mode === 'omni') {   // 3.16.0: a Technomancer's OmniBox (05t-omnibox.js)
+      const om = st.omni, B = WB.Battle;
+      el.className = 'b-actions items gear omni';
+      el.innerHTML = `<div class="om-head"><span class="om-lang">${WB.esc(D.OMNI_LANG[om.cls])} · OmniBox</span><span class="om-an">Anima ${Math.round(om.anima)}/${om.max}${om.oc ? ' · overclocked ×' + om.oc : ''}</span>
+          <span class="om-bar" aria-hidden="true"><i style="width:${Math.round(om.anima / om.max * 100)}%"></i></span><p class="om-ai">${WB.esc(B.omniTip(st))}</p></div>`
+        + D.omniOf(om.cls).map((ab) => {
+          const cost = B.omniCost(st, ab), oc = B.omniOverclock(st, ab), err = B.omniErr(st, ab), why = B.omniWhy(st, ab);
+          const risk = om.glitch ? '??' : Math.round(err * 100) + '%';
+          return `<button class="btn ghost om-ab ${oc ? 'oc' : ''}" type="button" data-b="omni:${ab.id}" ${WB.UI.off(why)} aria-label="${WB.esc(ab.name)}: ${WB.esc(ab.tag)}. Costs ${cost} anima${oc ? ', overclocking ' + oc + ' HP' : ''}. Error risk ${om.glitch ? 'unknown' : risk}.">
+            <span class="bt"><span>${WB.esc(ab.name)}</span><small>${WB.esc(ab.tag)}</small></span>
+            <span class="om-cost"><b>${oc ? '−' + oc + ' HP' : cost}</b><small>${oc ? 'overclock' : 'anima'} · ${risk} err</small></span></button>`;
+        }).join('') + `<button class="btn ghost back" type="button" data-b="back">Back</button>`;
     } else if (mode === 'items') {
       el.className = 'b-actions items';
       const mine = D.POTIONS.filter((p) => s.potions[p.id] > 0);
@@ -484,6 +500,12 @@
   }
   // the special attack: locked until level 10, then a gauge that fills as you attack
   function specialBtn(st) {
+    if (st.omni) {   // a Technomancer: the OmniBox instead of a weapon special
+      const om = st.omni;
+      return `<button class="btn special ready omni-btn" type="button" data-b="omnimenu"><span class="sp-ic">${WB.icon('spark', 2)}</span>
+        <span class="bt"><span>OmniBox</span><small>Anima ${Math.round(om.anima)}/${om.max}${om.glitch ? ' · AI ⚠' : ''}</small></span>
+        <span class="sp-gauge" aria-hidden="true"><i style="width:${Math.round(om.anima / om.max * 100)}%"></i></span></button>`;
+    }
     const sp = st.special; if (!sp) return '';
     const ready = sp.unlocked && sp.charge >= 100;
     const why = !sp.unlocked ? sp.name + ' unlocks at level ' + D.SPECIAL_LEVEL + '. You’re level ' + WB.state.level + '.' : ready ? '' : sp.name + ' is charging (' + sp.charge + '%). Strike and throw to fill the gauge.';
@@ -565,6 +587,15 @@
     box.appendChild(el); setTimeout(() => el.classList.add('out'), 2600); setTimeout(() => el.remove(), 3000);
   }
   const hpText = (n) => (n > 0 ? '+' : '-') + Math.abs(Math.round(n)) + ' HP';
+  // 3.16.0: OmniBox casts: sound, the ring color per class, and the label that pops up afterwards
+  const OMNI_SFX = { stutter_field: 'spell_frost', temporal_lag: 'spell_cast', time_stitch: 'equip', second_wind: 'potion', reality_veil: 'spell_void', neural_hotwire: 'status_stun', echostep: 'spell_cast', dreamwalk: 'special_drain', psylink: 'spell_cast',
+    nano_swarm: 'status_poison', air_walk: 'special_nova', forge: 'equip', reactive_camouflage: 'spell_cast', scout_hive: 'spell_cast', phase: 'spell_void', bio_fusion: 'special_nova', levitate: 'spell_cast',
+    tumbling: 'spell_void', portal_slice: 'special_nova', redirect: 'spell_void', gate_shotgun: 'special_raid', portal_summon: 'spell_void', portal_cache: 'buy', anchor_point: 'spell_void', void_gate: 'spell_void' };
+  const OMNI_COL = { chronomancer: '#ff4fa8', holoillusionist: '#7fd8ff', nanomancer: '#ff6bd5', voidwalker: '#ff4fa8' };
+  const OMNI_TAG = { temporal_lag: 'Sure crit', stutter_field: 'Frozen 2 turns', time_stitch: 'Gear restored', second_wind: 'Rewound', reality_veil: 'Confused 3 turns', neural_hotwire: 'Stunned', echostep: 'Doubles', dreamwalk: 'Weakened',
+    nano_swarm: 'Swarmed', air_walk: '50% miss', forge: 'Blade ×3', reactive_camouflage: 'Camouflaged', scout_hive: 'Weak points', phase: 'Phased', bio_fusion: 'Fused', levitate: 'Floating',
+    tumbling: 'Blink', redirect: 'Portal set', portal_summon: '', anchor_point: 'Anchored', gate_shotgun: '', portal_slice: '', portal_cache: '', psylink: 'Linked', void_gate: 'Escaped' };
+  const OMNI_ON_ME = { temporal_lag: 1, time_stitch: 1, second_wind: 1, echostep: 1, air_walk: 1, forge: 1, reactive_camouflage: 1, phase: 1, bio_fusion: 1, levitate: 1, tumbling: 1, redirect: 1, anchor_point: 1, psylink: 1, void_gate: 1 };
 
   // pick a target in a mob (3.7.0): free, and the creature you pick steps up to the front
   function target(i) {
@@ -591,6 +622,7 @@
     if (busy) return;
     if (a === 'items') return actions('items');
     if (a === 'gearmenu') return actions('gear');
+    if (a === 'omnimenu') return actions('omni');
     if (a.startsWith('swap:')) {   // switching gear is free: it doesn't use your turn
       const [slot, id] = a.slice(5).split('/'), w = WB.Battle.swap(slot, id);
       if (!w) { actions('gear'); return; }
@@ -788,6 +820,30 @@
         shown.def = true; floater('Guard up', 'hero', 'tag'); plates(); await sleep(650);
       } else if (ev.type === 'guardBack') {
         shown.sg = ev.sg; shown.gb = false; fx.push({ type: 'ring', x: view.hx, y: g - 30, color: '#59e3ff', t: 0 }); WB.Sfx.play('equip'); floater('Guard back!', 'hero', 'tag'); plates(); await sleep(550);
+      } else if (ev.type === 'omni') {   // 3.16.0: an OmniBox cast: its own animation, then what it does
+        const av = WB.ASSETS.avatars[S().avatar] || {}, an = (av.anims || {})[ev.anim] || { n: 12, fps: 12 };
+        const dur = Math.min(1700, Math.max(700, an.n / (an.fps || 12) * 1000));
+        hs.anim = ev.anim; hs.once = true; hs.f = 0; hs.melee = false;
+        WB.Sfx.play(ev.err ? 'status_stun' : OMNI_SFX[ev.ab] || 'spell_cast');
+        floater(ev.err ? 'Code error!' : ev.name + '!', 'hero', 'tag');
+        if (ev.overclock) { shown.hero -= ev.overclock; floater(hpText(-ev.overclock), 'hero', 'dmg'); plates(); }
+        await sleep(dur * 0.5);
+        if (ev.veil) { sprites.enemy.pullT = 1; WB.Sfx.play('spell_void'); }
+        if (ev.dmg) { const n = (ev.hits || []).length || 1; for (let i = 0; i < n; i++) { const d = ev.hits && ev.hits[i] ? ev.hits[i].dmg : ev.dmg; fx.push({ type: 'ring', x: view.ex, y: eY(), color: OMNI_COL[S().avatar] || '#ff4fa8', t: 0 }); if (d) hurtEnemy(d, n === 1, OMNI_COL[S().avatar]); if (n > 1) await sleep(170); } }
+        if (ev.heal) { fx.push({ type: 'ring', x: view.hx, y: hY(), color: '#6ee7a0', t: 0 }); healHero(ev.heal); }
+        if (ev.self) { shown.hero -= ev.self; floater(hpText(-ev.self), 'hero', 'dmg'); shake = Math.max(shake, 0.6); }
+        if (ev.petHurt && ps) { shown.pet -= ev.petHurt; ps.flash = 0.5; floater(hpText(-ev.petHurt), 'pet', 'dmg'); }
+        if (ev.sg != null) { shown.sg = ev.sg; shown.gb = false; }
+        const tag = !ev.err && OMNI_TAG[ev.ab]; if (tag) setTimeout(() => floater(tag, OMNI_ON_ME[ev.ab] ? 'hero' : 'enemy', 'tag'), 280);
+        if (ev.glitch) setTimeout(() => floater('AI corrupted', 'hero', 'tag'), 600);
+        plates(); await sleep(dur * 0.5 + 250);
+      } else if (ev.type === 'anchor') {
+        WB.Sfx.play('spell_void'); fx.push({ type: 'ring', x: view.hx, y: hY(), color: '#ff4fa8', t: 0 }); burst(view.hx, hY(), '#ff4fa8', 14);
+        hs.anim = 'anchor_point'; hs.once = true; hs.f = 0; shown.hero = ev.heal; floater('Anchor Point!', 'hero', 'tag'); plates(); await sleep(900);
+      } else if (ev.type === 'confusedHit') {
+        es.anim = 'attack'; es.once = true; es.f = 0; await sleep(300); floater('Confused!', 'enemy', 'tag'); hurtEnemy(ev.dmg, false, '#9fe8ff'); await sleep(450);
+      } else if (ev.type === 'haste') {
+        floater('Hasted!', 'enemy', 'tag'); WB.Sfx.play('status_stun'); await sleep(350);
       } else if (ev.type === 'spAttack') {
         const A = WB.ASSETS.fx, sp = D.SPECIALS[ev.sp];
         hs.anim = 'attack'; hs.once = true; hs.f = 0; hs.melee = false;
@@ -878,7 +934,8 @@
         if (ev.blocked) { fx.push({ type: 'ring', x: view.hx, y: g - 30, color: '#59e3ff', t: 0 }); if (ev.sg !== undefined) shown.sg = ev.sg; floater((ev.sg !== undefined ? 'Shield −' : 'Blocked ') + ev.soak, 'hero', 'tag'); plates(); }
         if (ev.blocked) WB.Sfx.play('shield_block');
         if (ev.guardBreak) { shown.gb = true; shown.def = false; plates(); setTimeout(() => { floater('Guard broken!', 'hero', 'tag'); WB.Sfx.play('hit_mace'); shake = Math.max(shake, 0.9); }, 260); }
-        if (ev.dodged) { floater('Dodged!', 'hero', 'miss'); hs.anim = 'walk'; hs.once = true; hs.f = 0; }
+        if (ev.redirected) { floater('Redirected!', 'hero', 'tag'); fx.push({ type: 'ring', x: view.hx + 26, y: hY(), color: '#ff4fa8', t: 0 }); WB.Sfx.play('spell_void'); await sleep(260); fx.push({ type: 'ring', x: view.ex, y: eY(), color: '#ff4fa8', t: 0 }); hurtEnemy(ev.redirected, true, '#ff4fa8'); }
+        else if (ev.dodged) { floater(ev.evaded ? ev.evaded + '!' : 'Dodged!', 'hero', 'miss'); if (!ev.evaded) { hs.anim = 'walk'; hs.once = true; hs.f = 0; } }
         else if (ev.clone) { floater('Hit the copy!', 'hero', 'tag'); fx.push({ type: 'ring', x: view.hx - 22, y: hY(), color: '#c7b8ff', t: 0 }); }
         else if (ev.dmg > 0) hurtHero(ev.dmg, ev.type === 'special');
         else if (ev.blocked) { await sleep(200); floater('No damage', 'hero', 'miss'); }   // the shield took all of it

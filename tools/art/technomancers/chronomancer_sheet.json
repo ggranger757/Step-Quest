@@ -1,0 +1,57 @@
+{
+ "frame_width": 128,
+ "frame_height": 128,
+ "ground_y": 124,
+ "facing": "right",
+ "animations": [
+  {
+   "name": "idle",
+   "row": 0,
+   "frames": 10,
+   "fps": 8,
+   "loop": true
+  },
+  {
+   "name": "walk",
+   "row": 1,
+   "frames": 8,
+   "fps": 10,
+   "loop": true
+  },
+  {
+   "name": "run",
+   "row": 2,
+   "frames": 8,
+   "fps": 12,
+   "loop": true
+  },
+  {
+   "name": "temporal_lag",
+   "row": 3,
+   "frames": 14,
+   "fps": 10,
+   "loop": false
+  },
+  {
+   "name": "stutter_field",
+   "row": 4,
+   "frames": 12,
+   "fps": 12,
+   "loop": false
+  },
+  {
+   "name": "time_stitch",
+   "row": 5,
+   "frames": 14,
+   "fps": 12,
+   "loop": false
+  },
+  {
+   "name": "second_wind",
+   "row": 6,
+   "frames": 14,
+   "fps": 12,
+   "loop": false
+  }
+ ]
+}
