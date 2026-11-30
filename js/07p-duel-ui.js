@@ -22,12 +22,12 @@
   DU.active = () => !!ses;
 
   // ---------- 1. Duel nearby: host or join ----------
-  // 3.13.0: World page → Duel other walker: the online Arena, or a walker next to you (QR)
+  // 3.13.0: World page → Duel other walkers: the online Arena, or a walker next to you (QR)
   DU.open = () => {
     if (!G.battlesOpen()) return UI.toast({ kicker: 'Not yet', title: 'Duels open with battles, at level ' + D.BATTLE_LEVEL + '.', cls: 'msg' });
     const r = G.duelRecord(), online = WB.Arena && WB.Arena.on();
     UI.sheet(`<div class="dl-sheet">
-      <span class="lbl">Duel other walker</span>
+      <span class="lbl">Duel other walkers</span>
       <h3 id="sheet-title">Battle another walker</h3>
       ${online ? `<div class="dl-arena-cta pbox"><div><b>Arena</b><p class="fine">Battle walkers anywhere, online. See who’s in the Arena and challenge them.</p></div>
         <button class="btn gold" type="button" id="dl-arena" data-autofocus>${WB.icon('sword', 2)}Enter the Arena</button></div>` : ''}

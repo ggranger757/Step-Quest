@@ -38,7 +38,7 @@
     { go: () => (on('wk') ? hub('bag', 'worldkey')() : tab('world')()), sel: () => (on('wk') ? $('#scr-inv .wk-dev') : null), page: 'Worldkey', art: 'key', title: 'Your Worldkey',
       text: () => (on('wk') ? 'Your Worldkey opens new worlds.' : 'When Rust Hollow is fully explored, your Worldkey wakes up and opens new worlds.') + ' Each one needs a tuning: a quick mini-game that starts easy and grows harder as you level. It drifts out of tune every 2 hours, so retune it now and then.' },
     { go: tab('world'), sel: () => $('[data-act="duel"]'), page: 'World', art: 'duel', title: 'Duel a friend',
-      text: () => soon(D.BATTLE_LEVEL, 'battle other walkers: tap Duel other walker, then enter the Arena to battle anyone online, or scan each other’s screen with someone next to you.') },
+      text: () => soon(D.BATTLE_LEVEL, 'battle other walkers: tap Duel other walkers, then enter the Arena to battle anyone online, or scan each other’s screen with someone next to you.') },
     { go: pf('settings'), sel: '#scr-profile .pf-tabs', page: 'Profile', title: 'Profile & settings', text: 'Stats, awards, your weight and calorie goal, and more. Replay this tour in Settings → Help.' },
     { go: tab('world'), title: 'You’re ready', text: 'Start walking. Every step counts!' },
   ];

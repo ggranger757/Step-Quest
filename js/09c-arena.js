@@ -1,5 +1,5 @@
 /* Step Quest — the Arena (3.13.0): duel other walkers anywhere, online.
-   · World page → Duel other walker → Enter the Arena: be available for challenges, and see who's in the Arena now.
+   · World page → Duel other walkers → Enter the Arena: be available for challenges, and see who's in the Arena now.
    · Ranks: every card has a Challenge button; it works when that walker is online.
    · While you're in the Arena or on the leaderboard and Step Quest is open, your phone checks in every 10 s (sq_ping):
      that keeps you "online" and picks up challenges sent to you, which pop up with Accept / Decline.
@@ -144,7 +144,7 @@
     if (!A.on()) return;
     if (!G.battlesOpen()) return UI.toast({ kicker: 'Not yet', title: 'Duels open with battles, at level ' + D.BATTLE_LEVEL + '.', cls: 'msg' });
     let timer = 0, rows = null, failed = false;
-    UI.sheet(`<div class="dl-sheet ar"><span class="lbl">Duel other walker</span><h3 id="sheet-title">Arena</h3>
+    UI.sheet(`<div class="dl-sheet ar"><span class="lbl">Duel other walkers</span><h3 id="sheet-title">Arena</h3>
       <label class="ar-avail"><input type="checkbox" id="ar-on" ${A.inArena() ? 'checked' : ''}><span><b>Available for challenges</b><small>Others in the Arena can see you and challenge you while Step Quest is open.</small></span></label>
       <div id="ar-list" aria-live="polite"></div><p class="fine">Live duels with battle rules, taking turns. Your first ${D.DUEL_PAID} duels a day pay coins and XP.</p></div>`, (root) => {
       const list = root.querySelector('#ar-list'), me = T.me();
