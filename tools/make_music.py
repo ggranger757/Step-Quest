@@ -340,9 +340,7 @@ SPECS = [
     ('cp_data_heist', 'Data Heist', 'cp', dict(bpm=156, root=52, mode='harm', prog=[0, 0, 5, 4], kpat=[0, 3, 8, 11], bhop=[4, 12], h16=True, rhythms=R2, bits=6, plan=['intro', 'A', 'B', 'A', 'C', 'break', 'C', 'B', 'C', 'C', 'outro'])),
     ('cp_neon_dungeon', 'Neon Dungeon', 'cp', dict(bpm=138, root=50, mode='dorian', prog=[0, 3, 4, 0], kpat=[0, 8, 10], bhop=[2, 10], rhythms=R2, plan=['intro', 'A', 'A', 'B', 'C', 'B', 'C', 'outro'])),
     ('cp_byte_runner', 'Byte Runner', 'cp', dict(bpm=162, root=55, mode='minor', prog=[0, 6, 5, 6], kpat=[0, 4, 8, 12], bhop=[2, 6, 10, 14], h16=True, rhythms=R2, plan=['intro', 'A', 'B', 'A', 'C', 'break', 'A', 'B', 'C', 'C', 'outro'])),
-    # 3.16.12: the app's theme (first open and onboarding): an original cold darkwave / EBM piece: a dry four-on-the-floor
-    # machine, a dark 16th-note sequenced bass, a slow two-chord minor vamp, a whispered breath layer and a sparse, delayed lead. (Merlin's music is the user's own track, assets/music/merlin.mp3.)
-    ('app_theme', 'Step Quest Theme', 'dw', dict(bpm=112, root=41, mode='minor', prog=[0, 0, 5, 5, 0, 0, 6, 6], kick='four', bass='ebm', bcut=520, boct=-1, bgain=1.4, bdrive=2.2, sub=0.3, bduck=0.6, rhythms=R1, h16=True, breath=True, sparse=True, padcut=950, leadcut=2000, plan=['intro', 'A', 'A', 'B', 'C', 'C', 'drop', 'C', 'C', 'outro'])),
+    # 3.16.14: the app's theme is now the user's own track (assets/music/app_theme.mp3, "Worldwalker Theme"); not generated here.
     ('cp_overclock', 'Overclock', 'cp', dict(bpm=144, root=53, mode='phryg', prog=[0, 1, 6, 0], kpat=[0, 6, 8, 14], bhop=[6, 14], rhythms=R2, bits=6, plan=['intro', 'A', 'A', 'B', 'C', 'break', 'A', 'B', 'C', 'outro'])),
 ]
 
