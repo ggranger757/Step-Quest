@@ -33,6 +33,7 @@
     el.addEventListener('pointerenter', () => clearTimeout(hideT));
     el.addEventListener('pointerleave', () => { clearTimeout(hideT); hideT = setTimeout(C.hide, 2500); });
     stage.appendChild(el);
+    WB.readableVar(el, '--key', key.hue);   // 3.16.9: the key's color stays legible on the parchment
     requestAnimationFrame(() => el.classList.add('in'));
     clearTimeout(hideT); hideT = setTimeout(C.hide, Math.min(11000, 4200 + text.length * 55) + (act ? 3000 : 0));
     return true;

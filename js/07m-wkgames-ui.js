@@ -14,7 +14,7 @@
     sym.dots.forEach(([dx, dy]) => x.fillRect(Math.round(cx + dx * cell - px / 2), Math.round(cy + dy * cell - px / 2), px, px));
     x.restore();
   };
-  const symColor = (sym, cfg) => sym.color || cfg.hue;
+  const symColor = (sym, cfg) => sym.color ? (cfg.ink ? WB.readableColor(document.querySelector('.wkg') || document.body, sym.color, 3) : sym.color) : (cfg.ink || cfg.hue);
   const paintSym = (cv, sym, cfg, cell = 4) => { const x = cv.getContext('2d'); x.clearRect(0, 0, cv.width, cv.height); WKG.glyph(x, sym, cv.width / 2, cv.height / 2, cell, symColor(sym, cfg)); };
   const pips = (n, cls = '') => Array.from({ length: n }, () => `<i class="${cls}"></i>`).join('');
   const hearts = (left, total) => `<span class="wkg-lives" aria-label="${left} of ${total} misses left">${Array.from({ length: total }, (_, i) => `<i class="${i < left ? 'on' : ''}"></i>`).join('')}</span>`;
@@ -36,6 +36,7 @@
       <div class="wkg-board" id="wkg-board"></div>
       <div class="row" id="wk-tune-acts"><button class="btn gold" type="button" id="wk-start" data-autofocus>Start</button><button class="btn ghost" type="button" data-close>Not now</button></div>
     </div>`, (root) => {
+      { const w = root.querySelector('.wkg') || root; cfg.ink = WB.readableVar(w, '--key', cfg.hue); }   // 3.16.9: the key's color stays legible on every theme
       dev = WK().device(root.querySelector('canvas'), { mode: 'idle' });
       if (cfg.symset && !cfg.symset.mono) dev.symset = cfg.symset;
       const msg = root.querySelector('#wk-msg'), hud = root.querySelector('#wkg-hud'), board = root.querySelector('#wkg-board'), acts = root.querySelector('#wk-tune-acts');

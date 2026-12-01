@@ -87,3 +87,22 @@ WB.isDev = () => {
   if (!window.WB.DEV_TOOLS) return false;
   try { return location.hash === '#dev' || WB.store.get('walkbound.dev') === true; } catch (e) { return false; }
 };
+
+// 3.16.9: a color that stays readable on the surface behind `el` (WCAG AA 4.5:1). Bright key colors are fine on the dark
+// themes, but on the Field guide's parchment they're nudged toward ink until they pass. Sets the CSS variable on el.
+WB.readableColor = (el, color, min = 4.5) => {
+  const rgb = (c) => { if (c[0] === '#') { const h = c.length === 4 ? c.slice(1).split('').map((x) => x + x).join('') : c.slice(1, 7); return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)); }
+    const m = c.match(/[\d.]+/g), unit = c.startsWith('color(') ? 255 : 1; return m ? m.slice(0, 3).map((v) => +v * unit) : [0, 0, 0]; };
+  const lum = ([r, g, b]) => [r, g, b].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const cr = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  let bg = null;
+  for (let e = el; e && !bg; e = e.parentElement) {   // rgb()/rgba() or color(srgb r g b / a) from color-mix()
+    const c = getComputedStyle(e).backgroundColor, m = c.match(/[\d.]+/g), unit = c.startsWith('color(') ? 255 : 1;
+    if (m && (m.length < 4 || +m[3] > 0.5)) bg = m.slice(0, 3).map((v) => +v * unit);
+  }
+  bg = bg || rgb(getComputedStyle(document.body).backgroundColor);
+  let c = rgb(color); const toward = lum(bg) > 0.4 ? [23, 17, 10] : [255, 255, 255];
+  for (let i = 0; i < 20 && cr(c, bg) < min; i++) c = c.map((v, j) => Math.round(v + (toward[j] - v) * 0.12));
+  return 'rgb(' + c.join(',') + ')';
+};
+WB.readableVar = (el, name, color, min = 4.5) => { const c = WB.readableColor(el, color, min); el.style.setProperty(name, c); return c; };

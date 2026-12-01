@@ -1108,7 +1108,7 @@ html.rm .wk-bar.low > i { animation: none; }
 .wk-sym { height: 64px; display: grid; place-items: center; border: 0; cursor: pointer; background: var(--inset); box-shadow: 0 0 0 2px var(--line-hi), 0 0 0 4px var(--shadow); }
 .wk-sym canvas { width: 36px; height: 36px; image-rendering: pixelated; }
 .wk-sym:disabled { cursor: default; }
-.wk-sym:disabled canvas { opacity: .55; }
+.wk-sym:disabled canvas { opacity: .8; }   /* 3.16.9: still legible while the pattern plays */
 .wk-sym.on { background: var(--surface-2); box-shadow: 0 0 0 2px var(--text), 0 0 0 4px var(--shadow), 0 0 18px var(--violet); }
 .wk-sym.on canvas { opacity: 1; transform: scale(1.15); }
 .wk-sym:active:not(:disabled) { transform: translateY(2px); }
@@ -2864,7 +2864,7 @@ html.rm .wk-bar.low > i { animation: none; }
 .wk-sym { height: 64px; display: grid; place-items: center; border: 0; cursor: pointer; background: var(--inset); box-shadow: 0 0 0 2px var(--line-hi), 0 0 0 4px var(--shadow); }
 .wk-sym canvas { width: 36px; height: 36px; image-rendering: pixelated; }
 .wk-sym:disabled { cursor: default; }
-.wk-sym:disabled canvas { opacity: .55; }
+.wk-sym:disabled canvas { opacity: .8; }   /* 3.16.9: still legible while the pattern plays */
 .wk-sym.on { background: var(--surface-2); box-shadow: 0 0 0 2px var(--text), 0 0 0 4px var(--shadow), 0 0 18px var(--violet); }
 .wk-sym.on canvas { opacity: 1; transform: scale(1.15); }
 .wk-sym:active:not(:disabled) { transform: translateY(2px); }
