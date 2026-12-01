@@ -28,12 +28,14 @@
   // K.wkDiff(level): 0 at level 1, 1 from level D.WK_HARD_AT. Each game blends its easy and hard settings by it.
   D.WK_HARD_AT = 60;
   K.wkDiff = (level) => Math.max(0, Math.min(1, ((level || 1) - 1) / (D.WK_HARD_AT - 1)));
+  // 3.16.8: past level 60 the games keep tightening to an expert setting at level 80 (0 at 60, 1 at 80)
+  K.wkExpert = (level) => Math.max(0, Math.min(1, ((level || 1) - D.WK_HARD_AT) / ((D.LEVEL_CAP || 80) - D.WK_HARD_AT)));
   K.lerp = (a, b, d) => a + (b - a) * d;
   K.tuneSpec = (level) => {
     const d = K.wkDiff(level);
     return {
-      len: Math.round(K.lerp(3, 10, d)),          // 3 symbols to remember at level 1, 10 at the top
-      ms: Math.round(K.lerp(820, 330, d)),         // and they flash faster
+      len: Math.round(K.lerp(3, 10, d)) + Math.round(3 * K.wkExpert(level)),   // 3 symbols to remember at level 1, 10 at 60, 13 at 80
+      ms: Math.round(K.lerp(820, 330, d) - 60 * K.wkExpert(level)),            // and they flash faster (270 ms at 80)
       syms: d < 0.12 ? 4 : d < 0.4 ? 6 : 9,        // 4 pads, then 6, then 9
       lit: true,
       shuffle: d >= 0.5,                           // the pads change places every round

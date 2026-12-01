@@ -100,7 +100,7 @@
     const yours = h.atk * m.power * G.wearF(m.id) * (st.perks.has('dmg') ? 1.08 : 1);
     const soften = sh ? 1 - sh.armor * G.wearF(sh.id) : 1;
     st.foes.forEach((f) => {
-      const F = f.boss ? D.BOSS_FLOOR : D.FOE_FLOOR;
+      const F = D.foeFloor(h.lvl, f.boss);
       const hp = Math.round(h.max * F.hp / n), atk = Math.round((yours * F.atk + h.def * 0.5) / Math.max(0.5, soften) / n);
       if (f.max < hp) { f.max = f.hp = hp; }
       f.atk = Math.max(f.atk, atk);

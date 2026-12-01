@@ -355,7 +355,7 @@
   D.RIVAL_PACE = 0.92; D.RIVAL_HP = 1.15; D.RIVAL_MIRROR = 0.35;   // 3.13.0: tougher again (was 0.85 and 1.05; 0.8 and 1.0 before 3.10.11)
   // ...and the gap grows as you level: + D.rivalEdge(lvl) to her HP share (and 60% of that to her attack share),
   // from 0 at level 4 to +0.10 by level 37, so a high-level walker meets a rival who is a little stronger than they are
-  D.rivalEdge = (lvl) => Math.min(0.12, Math.max(0, lvl - 4) * 0.003);   // 3.13.0: up to +0.12 (was 0.10)
+  D.rivalEdge = (lvl) => 0.9 * D.levelRamp(lvl);   // 3.16.8: climbs steadily to +0.4 at level 80 (HP 115% → 155% of yours, hits 92% → 116% of your Strike)
   // Initiative: the chance a creature strikes first, before your opening move (never in your very first battle; the Druid always does)
   D.AMBUSH = { creature: 0.3, guardian: 0.4, boss: 0.5 };
   // Turn timer (seconds) to pick a move; when it runs out you hesitate and the creature acts. Tougher foes give you less time.
@@ -1188,6 +1188,10 @@
   // 3.15.2: and never weaker than you: a creature has at least FOE_FLOOR.hp of your HP and hits for at least FOE_FLOOR.atk of
   // your Strike (after your shield's armor). Guardians use the boss floor. A mob shares the floor between its creatures.
   D.FOE_FLOOR = { hp: 1.1, atk: 0.8 }; D.BOSS_FLOOR = { hp: 1.3, atk: 0.9 };
+  // 3.16.8: and the gap grows as you level. 0 at level 4, 1 at level 80: creatures go from 110% of your HP and 80% of your
+  // Strike up to 150% and 105%; guardians and bosses from 130%/90% up to 180%/115%. The Rival ramps the same way (D.rivalEdge).
+  D.levelRamp = (lvl) => Math.min(1, Math.max(0, (lvl - 4) / 76));
+  D.foeFloor = (lvl, boss) => { const k = D.levelRamp(lvl), F = boss ? D.BOSS_FLOOR : D.FOE_FLOOR; return boss ? { hp: F.hp + 1.2 * k, atk: F.atk + 0.45 * k } : { hp: F.hp + 1.0 * k, atk: F.atk + 0.45 * k }; };
   D.creatureStats = (cid, tier, boss) => {
     const c = D.CREATURES[cid];
     const hp = Math.round(c.hp * (1 + 0.32 * tier) * (boss ? 1.9 : 1) * D.FOE_HP);

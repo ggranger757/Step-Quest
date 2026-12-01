@@ -27,20 +27,21 @@
     if (type === 'echo') { const sp = K.tuneSpec(L); return { ...sp, syms: Math.min(sp.syms, cfg.symset ? cfg.symset.symbols.length : 9), lead: 500 }; }
     // 3.7.3: easy at level 1, harder every level, hardest from D.WK_HARD_AT (K.wkDiff)
     const d = K.wkDiff(L), lp = (a, b) => K.lerp(a, b, d), r = (a, b) => Math.round(lp(a, b));
+    const x = K.wkExpert(L), xp = (hard, expert) => K.lerp(hard, expert, x), xr = (hard, expert) => Math.round(xp(hard, expert));   // 3.16.8: levels 60-80
     if (type === 'pairs') {
       // 3 pairs (6 cards) at level 1 up to 10 pairs, in board sizes that make tidy grids
       const steps = [[3, 3], [4, 4], [5, 5], [6, 4], [8, 4], [10, 5]], cap = cfg.symset ? cfg.symset.symbols.length : 10;
       const ok = steps.filter(([k]) => k <= cap), [n, cols] = ok[Math.min(ok.length - 1, Math.floor(d * ok.length))];
-      return { pairs: n, cols, peek: r(4200, 1400), misses: Math.max(1, Math.round(n * lp(1.4, 0.3))), flipBack: r(900, 550) };
+      return { pairs: n, cols, peek: x ? xr(1400, 900) : r(4200, 1400), misses: Math.max(1, Math.round(n * lp(1.4, 0.3)) - (x >= 0.5 ? 1 : 0)), flipBack: x ? xr(550, 420) : r(900, 550) };
     }
     if (type === 'pulse') {
-      return { beats: r(5, 14), allowMiss: r(4, 1), interval: Math.max(420, Math.round((cfg.tempo || 860) * lp(1.3, 0.62))), perfect: r(95, 55), good: r(230, 100), lead: 1400 };
+      return { beats: r(5, 14) + xr(0, 4), allowMiss: x >= 0.6 ? 0 : r(4, 1), interval: Math.max(x ? 380 : 420, Math.round((cfg.tempo || 860) * lp(1.3, 0.62) * xp(1, 0.88))), perfect: x ? xr(55, 45) : r(95, 55), good: x ? xr(100, 82) : r(230, 100), lead: 1400 };
     }
     if (type === 'wave') {
-      return { locks: r(1, 3), hold: r(900, 1500), tolF: +lp(0.32, 0.08).toFixed(3), amp: d >= 0.25, tolA: +lp(0.2, 0.07).toFixed(3), time: r(75000, 45000), drift: +lp(0.15, 1).toFixed(2), fMin: 0.6, fMax: 5.4 };
+      return { locks: r(1, 3) + (x >= 0.5 ? 1 : 0), hold: r(900, 1500) + xr(0, 300), tolF: +(x ? xp(0.08, 0.062) : lp(0.32, 0.08)).toFixed(3), amp: d >= 0.25, tolA: +(x ? xp(0.07, 0.055) : lp(0.2, 0.07)).toFixed(3), time: r(75000, 45000) + xr(0, 5000), drift: +(lp(0.15, 1) + xp(0, 0.3)).toFixed(2), fMin: 0.6, fMax: 5.4 };
     }
     if (type === 'rings') {
-      return { rings: r(2, 5), speed: Math.round((cfg.calm ? 56 : 74) * lp(1, 2.4)), tol: +lp(28, 8).toFixed(1), misses: r(4, 1) };
+      return { rings: r(2, 5) + (x >= 0.5 ? 1 : 0), speed: Math.round((cfg.calm ? 56 : 74) * lp(1, 2.4) * xp(1, 1.18)), tol: +(x ? xp(8, 6.5) : lp(28, 8)).toFixed(1), misses: r(4, 1) };
     }
     return {};
   };

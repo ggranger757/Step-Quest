@@ -1509,7 +1509,7 @@ html, body { overflow: hidden; overscroll-behavior: none; }
 
 /* Worldkey page: the "i" in the card's top-right corner opens the Worldkey story */
 .wk-dev, .feat-lock { position: relative; }
-.wk-about { position: absolute; top: 8px; right: 8px; z-index: 2; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--dim); box-shadow: inset 0 0 0 1px var(--line); font: 600 13px/24px var(--body); text-align: center; cursor: pointer; opacity: .8; }
+.wk-about { position: absolute; top: 8px; right: 8px; z-index: 2; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--dim); box-shadow: inset 0 0 0 1px var(--line); font: 600 13px/24px var(--body); text-align: center; cursor: pointer; opacity: 1; }
 .wk-about::after { content: ''; position: absolute; inset: -8px; }   /* a bigger tap target than the dot */
 .wk-about:hover, .wk-about:focus-visible, .wk-about:active { color: var(--text); opacity: 1; }
 .wk-dev .wk-info > .lbl:first-child, .feat-lock > .lbl:first-of-type { padding-right: 36px; }
@@ -3265,7 +3265,7 @@ html, body { overflow: hidden; overscroll-behavior: none; }
 
 /* Worldkey page: the "i" in the card's top-right corner opens the Worldkey story */
 .wk-dev, .feat-lock { position: relative; }
-.wk-about { position: absolute; top: 8px; right: 8px; z-index: 2; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--dim); box-shadow: inset 0 0 0 1px var(--line); font: 600 13px/24px var(--body); text-align: center; cursor: pointer; opacity: .8; }
+.wk-about { position: absolute; top: 8px; right: 8px; z-index: 2; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--dim); box-shadow: inset 0 0 0 1px var(--line); font: 600 13px/24px var(--body); text-align: center; cursor: pointer; opacity: 1; }
 .wk-about::after { content: ''; position: absolute; inset: -8px; }   /* a bigger tap target than the dot */
 .wk-about:hover, .wk-about:focus-visible, .wk-about:active { color: var(--text); opacity: 1; }
 .wk-dev .wk-info > .lbl:first-child, .feat-lock > .lbl:first-of-type { padding-right: 36px; }
@@ -4231,3 +4231,34 @@ html.tq-open { overflow: hidden; }
 :root[data-theme="light"] .pl-sg.on .lbl { color: #1E4A7E; }
 :root[data-theme="light"] .pl-sg.broken .lbl { color: var(--danger); }
 :root[data-theme="light"] .b-plate.enemy.boss .pl-name { color: #A32A1A; }
+
+/* 3.16.8 contrast pass (Section 508 / WCAG AA: text 4.5:1, large text and graphics 3:1) */
+/* text drawn over the pixel-art scenes (battle numbers, world floaters, the battle intro) keeps a bright palette and a
+   solid black outline in every theme, so it reads on any part of the art. The Field guide's ink colors are for paper. */
+.floater, .b-intro { --gold: #ffc24a; --cyan: #8fe3ff; --ok: #7ee08a; --muted: #efe6d2; --xp-hi: #dcb8ff; --danger: #ff8f8f; --shadow: #000000; }
+.floater { text-shadow: 2px 2px 0 #000, -2px 2px 0 #000, 2px -2px 0 #000, -2px -2px 0 #000, 0 2px 0 #000, 0 -2px 0 #000, 2px 0 0 #000, -2px 0 0 #000; }
+.item .prev .tag.ev.new { background: #92300F; color: #FBF5E6; }
+:root:not([data-theme="light"]) .item .prev .tag.ev.new { background: var(--gold); color: #000; }
+.tq-mini-off { color: #FBF5E6; background: rgba(16, 12, 36, .78); }
+/* Field guide: the holiday lights become deep, outlined bulbs instead of neon glows on the parchment */
+:root[data-theme="light"] .xlights { border-color: #1d4d2a; }
+:root[data-theme="light"] .xlights i { box-shadow: 0 0 0 1px #17110A; }
+:root[data-theme="light"] .xlights i.r { background: #B3261E; color: #B3261E; }
+:root[data-theme="light"] .xlights i.g { background: #1F6B32; color: #1F6B32; }
+:root[data-theme="light"] .xlights i.y { background: #8A6400; color: #8A6400; }
+:root[data-theme="light"] .xlights i.b { background: #1E4A7E; color: #1E4A7E; }
+/* Field guide graphics: chips, dots and chart keys on the parchment get ink-strength fills or an ink ring (>= 3:1) */
+:root[data-theme="light"] { --c-under: #7A6544; }
+:root[data-theme="light"] .item .prev .tag:not(.eq):not(.ev):not(.lock):not(.out):not(.leg) { background: #92300F; color: #FBF5E6; }
+:root[data-theme="light"] .item .prev .tag.ev.new { background: #92300F; color: #FBF5E6; }
+:root[data-theme="light"] .art-n { background: #92300F; color: #FBF5E6; }
+:root[data-theme="light"] .pk-role { color: #FBF5E6; }
+:root[data-theme="light"] .pl-pk.r-attack .pk-role { background: #92300F; }
+:root[data-theme="light"] .pl-pk.r-shoot .pk-role { background: #7A1F5C; }
+:root[data-theme="light"] .pl-pk.r-heal .pk-role { background: #3A5E20; }
+:root[data-theme="light"] .pl-pk.r-guard .pk-role { background: #1E4A7E; }
+:root[data-theme="light"] .lb-dot { box-shadow: 0 0 0 1px #17110A; }
+:root[data-theme="light"] .om-head { box-shadow: inset 0 0 0 2px #B0287A; }
+/* dark themes: pixel icons draw their outlines in near-black, so a faint light rim keeps every shape readable (>= 3:1) */
+:root:not([data-theme="light"]) .px-icon { filter: drop-shadow(1px 0 0 rgba(255,255,255,.38)) drop-shadow(-1px 0 0 rgba(255,255,255,.38)) drop-shadow(0 1px 0 rgba(255,255,255,.38)) drop-shadow(0 -1px 0 rgba(255,255,255,.38)); }
+:root:not([data-theme="light"]) .shd:not(.on) .px-icon { filter: grayscale(1); }
