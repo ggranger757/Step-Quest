@@ -325,9 +325,9 @@ SPECS = [
     ('cp_data_heist', 'Data Heist', 'cp', dict(bpm=156, root=52, mode='harm', prog=[0, 0, 5, 4], kpat=[0, 3, 8, 11], bhop=[4, 12], h16=True, rhythms=R2, bits=6, plan=['intro', 'A', 'B', 'A', 'C', 'break', 'C', 'B', 'C', 'C', 'outro'])),
     ('cp_neon_dungeon', 'Neon Dungeon', 'cp', dict(bpm=138, root=50, mode='dorian', prog=[0, 3, 4, 0], kpat=[0, 8, 10], bhop=[2, 10], rhythms=R2, plan=['intro', 'A', 'A', 'B', 'C', 'B', 'C', 'outro'])),
     ('cp_byte_runner', 'Byte Runner', 'cp', dict(bpm=162, root=55, mode='minor', prog=[0, 6, 5, 6], kpat=[0, 4, 8, 12], bhop=[2, 6, 10, 14], h16=True, rhythms=R2, plan=['intro', 'A', 'B', 'A', 'C', 'break', 'A', 'B', 'C', 'C', 'outro'])),
-    # 3.16.10: the app's own songs. The theme plays on first open and through onboarding; Merlin's plays while he's on screen.
-    ('app_theme', 'Step Quest Theme', 'cp', dict(bpm=122, root=60, mode='major', prog=[0, 4, 5, 3], kpat=[0, 8, 10], bhop=[6, 14], rhythms=R1, plan=['intro', 'A', 'A', 'B', 'C', 'A', 'B', 'C', 'outro'])),
-    ('merlin', 'Merlin’s Study', 'cp', dict(bpm=96, root=50, mode='dorian', prog=[0, 3, 6, 4], kpat=[0, 10], bhop=[14], rhythms=R1, plan=['intro', 'A', 'B', 'A', 'C', 'outro'])),
+    # 3.16.11: the app's theme (first open and onboarding): an original dark synthwave / outrun piece, driving EBM bass,
+    # pumping pads and a saw lead. (Merlin's music is the user's own track, assets/music/merlin.mp3.)
+    ('app_theme', 'Step Quest Theme', 'dw', dict(bpm=106, root=45, mode='minor', prog=[0, 5, 3, 4], kick='four', bass='ebm', bcut=640, rhythms=R1, arp='up', ohat=True, sev=True, padcut=1700, leadcut=4200, plan=['intro', 'A', 'A', 'B', 'C', 'drop', 'A', 'C', 'outro'])),
     ('cp_overclock', 'Overclock', 'cp', dict(bpm=144, root=53, mode='phryg', prog=[0, 1, 6, 0], kpat=[0, 6, 8, 14], bhop=[6, 14], rhythms=R2, bits=6, plan=['intro', 'A', 'A', 'B', 'C', 'break', 'A', 'B', 'C', 'outro'])),
 ]
 
