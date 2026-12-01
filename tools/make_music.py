@@ -211,7 +211,7 @@ def darkwave(spec, seed):
                 if full and (k % 2 == 0 or spec.get('h16')): drums.add(HC, t0 + k * s16, 0.35, (0.35 + 0.25 * (k % 4 == 2)) * (0.55 if k % 2 else 1))
                 if full and k % 8 == 6 and spec.get('ohat'): drums.add(HO, t0 + k * s16, -0.3, 0.25)
         # bass: rolling 16ths (EBM) or 8th-note octaves; filter opens through the bar
-        bnotes = chord(root, mode, deg, 1, -2)[0]
+        bnotes = chord(root, mode, deg, 1, spec.get('boct', -2))[0]
         steps = range(16) if spec['bass'] == 'ebm' else range(0, 16, 2)
         if sec != 'outro' or b % 4 < 2:
             for k in steps:
@@ -223,7 +223,14 @@ def darkwave(spec, seed):
                 env = adsr(ln, 0.002, 0.08, 0.3, 0.03)
                 bright = lp(osc, cut * 2.5) * np.exp(-np.arange(ln) / SR / 0.05)
                 sig = (lp(osc, cut) + bright * 0.6) * env * 0.33 * acc
-                bass.add(sig, t0 + k * s16, 0, 1)
+                if spec.get('bdrive'): sig = np.tanh(sig * spec['bdrive']) / np.tanh(spec['bdrive']) * 0.33   # 3.16.13: grit
+                bass.add(sig * spec.get('bgain', 1.0), t0 + k * s16, 0, 1)
+            # 3.16.13: a sine sub an octave below, one note per beat, for weight on phones and headphones
+            if spec.get('sub'):
+                for q in range(4):
+                    ln = int(bar / 4 * SR * 0.95); tt = np.arange(ln) / SR
+                    sub = np.sin(2 * np.pi * mtof(bnotes - (12 if bnotes >= 36 else 0)) * tt) * adsr(ln, 0.004, 0.1, 0.85, 0.05) * spec['sub']
+                    bass.add(sub, t0 + q * bar / 4, 0, 1)
         # breath: band-passed noise shaped like a whispered vowel, swelling over each bar (3.16.12)
         if spec.get('breath') and sec in ('A', 'B', 'C', 'drop'):
             n = int(bar * SR * 1.1); nz = rng.standard_normal(n)
@@ -259,7 +266,7 @@ def darkwave(spec, seed):
     t = np.arange(N) / SR; duck = np.ones(N)
     for k in kicks:
         i = int(k * SR); j = min(N, i + int(0.3 * SR)); duck[i:j] = np.minimum(duck[i:j], 1 - 0.55 * np.exp(-(t[i:j] - k) / 0.09))
-    bass.x *= duck; pads.x *= duck
+    bass.x *= 1 - (1 - duck) * spec.get('bduck', 1.0); pads.x *= duck
     irL, irS = make_ir(3.2, 1.1, seed, 5000), make_ir(0.35, 0.6, seed + 1, 7000)
     dr = drums.x.copy()
     mix = (dr + 0.25 * np.stack([sg.fftconvolve(dr[i], irS[i])[:N] for i in range(2)]) + bass.x * 1.0
@@ -335,7 +342,7 @@ SPECS = [
     ('cp_byte_runner', 'Byte Runner', 'cp', dict(bpm=162, root=55, mode='minor', prog=[0, 6, 5, 6], kpat=[0, 4, 8, 12], bhop=[2, 6, 10, 14], h16=True, rhythms=R2, plan=['intro', 'A', 'B', 'A', 'C', 'break', 'A', 'B', 'C', 'C', 'outro'])),
     # 3.16.12: the app's theme (first open and onboarding): an original cold darkwave / EBM piece: a dry four-on-the-floor
     # machine, a dark 16th-note sequenced bass, a slow two-chord minor vamp, a whispered breath layer and a sparse, delayed lead. (Merlin's music is the user's own track, assets/music/merlin.mp3.)
-    ('app_theme', 'Step Quest Theme', 'dw', dict(bpm=116, root=41, mode='minor', prog=[0, 0, 5, 5, 0, 0, 6, 6], kick='four', bass='ebm', bcut=430, rhythms=R1, h16=True, breath=True, sparse=True, padcut=1100, leadcut=2300, plan=['intro', 'A', 'A', 'B', 'C', 'C', 'drop', 'C', 'outro'])),
+    ('app_theme', 'Step Quest Theme', 'dw', dict(bpm=112, root=41, mode='minor', prog=[0, 0, 5, 5, 0, 0, 6, 6], kick='four', bass='ebm', bcut=520, boct=-1, bgain=1.4, bdrive=2.2, sub=0.3, bduck=0.6, rhythms=R1, h16=True, breath=True, sparse=True, padcut=950, leadcut=2000, plan=['intro', 'A', 'A', 'B', 'C', 'C', 'drop', 'C', 'C', 'outro'])),
     ('cp_overclock', 'Overclock', 'cp', dict(bpm=144, root=53, mode='phryg', prog=[0, 1, 6, 0], kpat=[0, 6, 8, 14], bhop=[6, 14], rhythms=R2, bits=6, plan=['intro', 'A', 'A', 'B', 'C', 'break', 'A', 'B', 'C', 'outro'])),
 ]
 
