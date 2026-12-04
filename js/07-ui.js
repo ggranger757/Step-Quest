@@ -1087,6 +1087,23 @@
       if (!WB.reducedMotion()) anims.push(setInterval(draw, 130));
     });
   };
+  // 3.16.16: another walker's full look, from Ranks or the Arena. r = a board/arena row { id, name, avatar, skin, color, level, ...stats }
+  UI.walkerCard = (r, opts = {}) => {
+    const esc = WB.esc, av = WB.ASSETS.avatars[r.avatar] ? r.avatar : 'scavenger', ad = D.AVATARS.find((a) => a.id === av) || { name: av.replace(/(^|_)(\w)/g, (m, s, c) => (s ? ' ' : '') + c.toUpperCase()).replace('Holoillusionist', 'Holo-Illusionist') };
+    const stats = [['steps', 'Steps'], ['best_day', 'Best day'], ['streak', 'Streak'], ['battles', 'Wins'], ['guardians', 'Guardians'], ['bosses', 'Bosses'], ['artifacts', 'Artifacts'], ['territory', 'Cells'], ['eggs', 'Eggs']]
+      .filter(([k]) => r[k] != null);
+    const me = WB.Territory && WB.Territory.me && WB.Territory.me() === r.id;
+    UI.sheet(`<div class="wc-sheet"><span class="lbl">${opts.from === 'arena' ? 'In the Arena' : 'Walker'}</span><h3 id="sheet-title">${esc(r.name || 'Walker')}</h3>
+      <div class="wc-stage"><canvas class="wc-av" width="240" height="240" role="img" aria-label="${esc(r.name || 'Walker')}’s walker: ${esc(ad ? ad.name : 'Walker')}"></canvas></div>
+      <p class="wc-meta"><i class="lb-dot" style="background:${D.isHex(r.color) ? r.color : '#8a84b5'}"></i>${esc(ad ? ad.name : 'Walker')} · Level ${r.level || 1}${r.worlds ? ' · ' + r.worlds + ' world' + (r.worlds === 1 ? '' : 's') : ''}</p>
+      ${stats.length ? `<dl class="wc-stats">${stats.map(([k, l]) => `<div><dt>${l}</dt><dd>${WB.fmt(r[k] || 0)}</dd></div>`).join('')}</dl>` : ''}
+      <div class="wc-acts">${!me && WB.Arena && opts.challenge !== false ? `<button class="btn gold" type="button" data-wcch ${r.busy ? 'disabled' : ''}>${WB.icon('sword', 2)}${r.busy ? 'Busy in a battle' : 'Challenge'}</button>` : ''}
+        ${opts.back ? `<button class="btn ghost" type="button" data-wcback>Back to ${esc(opts.backLabel || 'the list')}</button>` : ''}</div></div>`, (root) => {
+      UI.animate(root.querySelector('.wc-av'), 'av', av, 'idle', r.skin || null);
+      const ch = root.querySelector('[data-wcch]'); if (ch) ch.onclick = () => { WB.Sfx.play('tap'); WB.Arena.challenge(r.id, r.name); };
+      const bk = root.querySelector('[data-wcback]'); if (bk) bk.onclick = () => { WB.Sfx.play('tap'); opts.back(); };
+    });
+  };
   function title() {
     const got = D.ACHIEVEMENTS.filter((a) => S().ach[a.id]).sort((a, b) => S().ach[b.id] - S().ach[a.id]);
     return got.length ? got[0].title : 'Newcomer';

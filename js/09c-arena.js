@@ -138,7 +138,7 @@
   };
 
   // ---------- the Arena screen ----------
-  const head = (r) => `<canvas class="ar-av" width="40" height="40" data-arav="${esc(D.AVATARS.some((a) => a.id === r.avatar) ? r.avatar : 'scavenger')}" data-arsk="${esc(r.skin || '')}" aria-hidden="true"></canvas>`;
+  const head = (r) => `<button class="lb-look" type="button" data-arlook="${esc(r.id)}" aria-label="See ${esc(r.name)}’s walker"><canvas class="ar-av" width="40" height="40" data-arav="${esc(WB.ASSETS.avatars[r.avatar] ? r.avatar : 'scavenger')}" data-arsk="${esc(r.skin || '')}" aria-hidden="true"></canvas></button>`;
   function paintHeads(root) { root.querySelectorAll('canvas[data-arav]').forEach((cv) => WB.paintThumb(cv, { kind: 'av', id: cv.dataset.arav, skin: cv.dataset.arsk || null, head: true, face: 'right' })); }
   A.open = () => {
     if (!A.on()) return;
@@ -158,6 +158,10 @@
           : `<span class="lbl">In the Arena now · ${others.length}</span><ul class="ar-ul">${others.map((r) => `<li class="ar-row pbox">${head(r)}<span class="ar-who"><b>${esc(r.name)}</b><small><i class="lb-dot" style="background:${D.isHex(r.color) ? r.color : '#8a84b5'}"></i>Lv ${r.level}${r.busy ? ' · in a battle' : ''}</small></span>
               <button class="btn ${r.busy ? 'ghost' : 'gold'} sm" type="button" data-arch="${esc(r.id)}" data-arname="${esc(r.name)}" ${r.busy ? 'disabled' : ''}>${r.busy ? 'Busy' : 'Challenge'}</button></li>`).join('')}</ul>`;
         list.querySelectorAll('[data-arch]').forEach((b) => (b.onclick = () => { WB.Sfx.play('tap'); A.challenge(b.dataset.arch, b.dataset.arname); }));
+        // 3.16.16: tap a walker to see their whole look; Back returns to the Arena
+        const look = (id) => { const r = others.find((x) => x.id === id); if (!r) return; WB.Sfx.play('tap'); clearInterval(timer); UI.walkerCard(r, { from: 'arena', back: () => A.open(), backLabel: 'the Arena' }); };
+        list.querySelectorAll('[data-arlook]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); look(b.dataset.arlook); }));
+        list.querySelectorAll('.ar-row').forEach((li) => (li.onclick = (e) => { if (e.target.closest('button')) return; const b = li.querySelector('[data-arlook]'); if (b) look(b.dataset.arlook); }));
         paintHeads(list);
       };
       const load = async () => { try { await A.ping(); rows = await arenaList(); failed = false; } catch (e) { failed = true; } paint(); };

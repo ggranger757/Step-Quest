@@ -106,7 +106,7 @@
   // ---------- the screen ----------
   LB.render = (el) => { root = el; paint(); load(board); if (st().joined) LB.sync(); };
   const val = (r, b) => (b === 'level' ? 'Lv ' + r.level : WB.fmt(r[b] || 0));
-  const head = (r, size = 40) => `<canvas class="lb-av" width="${size}" height="${size}" data-lbav="${esc(D.AVATARS.some((a) => a.id === r.avatar) ? r.avatar : 'scavenger')}" data-lbsk="${esc(r.skin || '')}" aria-hidden="true"></canvas>`;
+  const head = (r, size = 40) => `<button class="lb-look" type="button" data-lblook="${esc(r.id)}" aria-label="See ${esc(r.name)}’s walker"><canvas class="lb-av" width="${size}" height="${size}" data-lbav="${esc(WB.ASSETS.avatars[r.avatar] ? r.avatar : 'scavenger')}" data-lbsk="${esc(r.skin || '')}" aria-hidden="true"></canvas></button>`;
   const chips = (r, b) => `<span class="lb-chips">${CHIPS.map(([k, l, ic]) => `<span class="lb-chip ${k === b ? 'on' : ''}">${WB.icon(ic, 1)}<b>${WB.fmt(r[k] || 0)}</b><small>${l}</small></span>`).join('')}</span>`;
   // 3.13.0: challenge anyone on the board (it reaches them while they're online)
   let onl = new Map();
@@ -135,6 +135,11 @@
     root.innerHTML = filters + join + mine + list + foot;
     if (focused) { const q = root.querySelector('[data-lbq]'); q.focus(); try { q.setSelectionRange(caret, caret); } catch (e) { /* not a text field */ } }
     root.querySelectorAll('[data-lbch]').forEach((b) => (b.onclick = () => { WB.Sfx.play('tap'); WB.Arena.challenge(b.dataset.lbch, b.dataset.lbname); }));
+    // 3.16.16: tap a walker (anywhere but a button) to see their whole look
+    const byId = new Map([...(c ? c.rows : []), ...(c && c.mine ? [c.mine] : [])].map((r) => [r.id, r]));
+    const look = (id) => { const r = byId.get(id); if (!r) return; WB.Sfx.play('tap'); WB.UI.walkerCard({ ...r, busy: onl.get(r.id) }, { challenge: r.id !== me }); };
+    root.querySelectorAll('[data-lblook]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); look(b.dataset.lblook); }));
+    root.querySelectorAll('.lb-row').forEach((li) => (li.onclick = (e) => { if (e.target.closest('button, a, input, select')) return; const b = li.querySelector('[data-lblook]'); if (b) look(b.dataset.lblook); }));
     root.querySelector('[data-lbsort]').onchange = (e) => { board = e.target.value; WB.Sfx.play('tap'); paint(); load(board); };
     root.querySelector('[data-lbq]').oninput = (e) => { clearTimeout(searchT); const v = e.target.value.trim().slice(0, 24); searchT = setTimeout(() => { if (v === search) return; search = v; paint(); load(board); }, 350); };
     const j = root.querySelector('[data-lb="join"]'); if (j) j.onclick = async () => {

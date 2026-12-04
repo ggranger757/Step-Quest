@@ -4262,3 +4262,18 @@ html.tq-open { overflow: hidden; }
 /* dark themes: pixel icons draw their outlines in near-black, so a faint light rim keeps every shape readable (>= 3:1) */
 :root:not([data-theme="light"]) .px-icon { filter: drop-shadow(1px 0 0 rgba(255,255,255,.38)) drop-shadow(-1px 0 0 rgba(255,255,255,.38)) drop-shadow(0 1px 0 rgba(255,255,255,.38)) drop-shadow(0 -1px 0 rgba(255,255,255,.38)); }
 :root:not([data-theme="light"]) .shd:not(.on) .px-icon { filter: grayscale(1); }
+
+/* 3.16.16: tap a walker in Ranks or the Arena to see their whole look */
+.lb-look { padding: 0; border: 0; background: none; cursor: pointer; line-height: 0; border-radius: 4px; }
+.lb-look:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.lb-row, .ar-row { cursor: pointer; }
+.wc-sheet { display: grid; gap: var(--s3); text-align: center; }
+.wc-stage { display: grid; place-items: center; padding: var(--s3); background: var(--inset); border: 2px solid var(--line); border-radius: 6px; }
+.wc-av { width: min(240px, 64vw); height: min(240px, 64vw); image-rendering: pixelated; }
+.wc-meta { margin: 0; color: var(--text); font-weight: 700; display: flex; gap: 6px; align-items: center; justify-content: center; flex-wrap: wrap; }
+.wc-meta .lb-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
+.wc-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); margin: 0; }
+.wc-stats div { background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 6px 4px; }
+.wc-stats dt { font: 600 11px/1.2 var(--label); color: var(--dim); text-transform: uppercase; letter-spacing: .04em; }
+.wc-stats dd { margin: 2px 0 0; font-weight: 800; color: var(--text); }
+.wc-acts { display: flex; gap: var(--s2); justify-content: center; flex-wrap: wrap; }
