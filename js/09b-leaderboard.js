@@ -12,10 +12,10 @@
   // what you can rank by (3.12.1: one list, every stat on each card)
   const BOARDS = [
     ['steps', 'Total steps'], ['level', 'Level'], ['territory', 'Territory'], ['battles', 'Battles won'],
-    ['artifacts', 'Artifacts'], ['bosses', 'Bosses beaten'], ['best_day', 'Best day'], ['streak', 'Best streak'],
+    ['artifacts', 'Artifacts'], ['bosses', 'Roaming bosses beaten'], ['best_day', 'Best day'], ['streak', 'Best streak'],
   ];
   // the stats on every card: [column, label, icon]
-  const CHIPS = [['steps', 'Steps', 'steps'], ['territory', 'Cells', 'flag'], ['battles', 'Wins', 'sword'], ['artifacts', 'Artifacts', 'gem'], ['bosses', 'Bosses', 'trophy'], ['best_day', 'Best day', 'bolt']];
+  const CHIPS = [['steps', 'Steps', 'steps'], ['territory', 'Cells', 'flag'], ['battles', 'Wins', 'sword'], ['artifacts', 'Artifacts', 'gem'], ['bosses', 'Roaming bosses', 'trophy'], ['best_day', 'Best day', 'bolt']];
   const SYNC_MS = 5 * 60e3;
   LB.on = () => T && T.ready();
   const st = () => { const s = S(); if (!s.lb || typeof s.lb !== 'object') s.lb = { joined: false }; return s.lb; };
@@ -125,7 +125,7 @@
     const filters = `<div class="lb-filters"><label class="lb-f"><span class="lbl">Rank by</span><select data-lbsort>${BOARDS.map(([id, l]) => `<option value="${id}" ${board === id ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <label class="lb-f"><span class="lbl">Find a walker</span><input type="search" data-lbq maxlength="24" placeholder="Name" value="${esc(search)}" autocomplete="off" enterkeyhint="search"></label></div>`;
     const join = !m.joined ? `<div class="lb-join pbox"><h3>Join the leaderboard</h3>
-        <p class="sd">Posting shares your walker’s name (${esc(LB.payload().name)}), look and level, plus your steps, best day, streak, battles won, guardians, bosses, artifacts, worlds, eggs hatched and territory. It updates on its own; leave anytime and your row is deleted.</p>
+        <p class="sd">Posting shares your walker’s name (${esc(LB.payload().name)}), look and level, plus your steps, best day, streak, battles won, world guardians, roaming bosses, artifacts, worlds, eggs hatched and territory. It updates on its own; leave anytime and your row is deleted.</p>
         <button class="btn gold" type="button" data-lb="join">Post my stats</button></div>` : '';
     const mine = m.joined && !search && c && c.mine && !c.rows.some((r) => r.id === me) ? `<div class="lb-mine"><p class="lbl">Your rank · ${esc(lbl[1])}</p><ol class="lb-ol">${row({ ...c.mine, rk: c.rank || '–' }, board, me)}</ol></div>` : '';
     const list = c ? (c.rows.length ? `<ol class="lb-ol">${c.rows.map((r) => row(r, board, me)).join('')}</ol>` : `<p class="lb-empty pbox">${search ? 'No walker named “' + esc(search) + '” on the board.' : 'No one has posted yet. Be the first!'}</p>`)

@@ -1090,7 +1090,7 @@
   // 3.16.16: another walker's full look, from Ranks or the Arena. r = a board/arena row { id, name, avatar, skin, color, level, ...stats }
   UI.walkerCard = (r, opts = {}) => {
     const esc = WB.esc, av = WB.ASSETS.avatars[r.avatar] ? r.avatar : 'scavenger', ad = D.AVATARS.find((a) => a.id === av) || { name: av.replace(/(^|_)(\w)/g, (m, s, c) => (s ? ' ' : '') + c.toUpperCase()).replace('Holoillusionist', 'Holo-Illusionist') };
-    const stats = [['steps', 'Steps'], ['best_day', 'Best day'], ['streak', 'Streak'], ['battles', 'Wins'], ['guardians', 'Guardians'], ['bosses', 'Bosses'], ['artifacts', 'Artifacts'], ['territory', 'Cells'], ['eggs', 'Eggs']]
+    const stats = [['steps', 'Steps'], ['best_day', 'Best day'], ['streak', 'Streak'], ['battles', 'Wins'], ['guardians', 'World guardians'], ['bosses', 'Roaming bosses'], ['artifacts', 'Artifacts'], ['territory', 'Cells'], ['eggs', 'Eggs']]
       .filter(([k]) => r[k] != null);
     const me = WB.Territory && WB.Territory.me && WB.Territory.me() === r.id;
     UI.sheet(`<div class="wc-sheet"><span class="lbl">${opts.from === 'arena' ? 'In the Arena' : 'Walker'}</span><h3 id="sheet-title">${esc(r.name || 'Walker')}</h3>
@@ -1164,9 +1164,9 @@
             ['Battles won', WB.fmt(s.enc.battles), 'All battle wins. Battles start at level ' + D.BATTLE_LEVEL + '.'],
             ['Missions done', WB.fmt(quickN + mineN), quickN + ' quick · ' + mineN + ' your own.'],
             ['Milestones', WB.fmt(s.tasks.advDone.filter((id) => D.milestoneById[id]).length) + ' <small>of ' + D.MILESTONES.length + '</small>', 'Long-term goals in Missions → Today.'],
-            ['Guardians beaten', G.bossCount() + '/' + D.WORLDS.length, 'Each appears at 100% explored. Fight from the map.'],
+            ['World guardians beaten', G.bossCount() + '/' + D.WORLDS.length, 'One per world. It appears at 100% explored and unlocks the next world.'],
             ['Eggs hatched', WB.fmt(mer.hatched), 'Merlin’s eggs hatched (from level ' + D.MERLIN_MIN_LEVEL + ').'],
-            ['Bosses beaten', Object.values((s.nemesis || {}).beaten || {}).reduce((a, b) => a + b, 0), 'Rare roaming bosses (from level ' + D.BOSS_LEVEL + ').'],
+            ['Roaming bosses beaten', Object.values((s.nemesis || {}).beaten || {}).reduce((a, b) => a + b, 0), 'Rare surprise bosses in any world (from level ' + D.BOSS_LEVEL + '). Every win counts.'],
             ['Knowledge Checks', mer.right + ' <small>right of ' + mer.taken + '</small>', 'Merlin’s egg questions.'],
             ['Knowledge Challenges', ((s.druid || {}).wins || 0) + ' <small>right of ' + ((s.druid || {}).taken || 0) + '</small>', 'The Druid’s road trivia.'],
             ['Worlds', s.unlocked.length + '/' + D.WORLDS.length, 'Open new ones with level, exploring and your Worldkey.'],

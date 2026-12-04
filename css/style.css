@@ -4158,7 +4158,7 @@ html.tq-open { overflow: hidden; }
 .lb-chip { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: 'i b' 'i s'; column-gap: 6px; align-items: center; padding: 4px 6px; background: var(--inset, rgba(0,0,0,.25)); min-width: 0; }
 .lb-chip > :first-child { grid-area: i; }
 .lb-chip b { grid-area: b; font-size: 13px; font-weight: 400; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lb-chip small { grid-area: s; font-size: 9px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-chip small { grid-area: s; font-size: 9px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); overflow-wrap: anywhere; white-space: normal; line-height: 1.2; }   /* 3.16.17: two-word labels wrap instead of cutting off */
 .lb-chip.on { box-shadow: inset 0 0 0 2px var(--gold); }
 .lb-chip.on b { color: var(--gold); }
 
