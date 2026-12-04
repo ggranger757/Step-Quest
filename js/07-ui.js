@@ -317,6 +317,7 @@
         <div class="nu-line"><strong>${WB.esc(nw.name)}</strong></div>
         <div class="nu-req">${(() => { const wp = G.worldProgress(nw); return `<span class="${wp.levelOk ? 'ok' : ''}">${wp.levelOk ? WB.icon('check', 1) : ''}Reach level ${nw.unlock.level}</span>${wp.prev ? `<span class="${wp.exploreOk ? 'ok' : ''}">${wp.exploreOk ? WB.icon('check', 1) : ''}Explore ${G.gatePct(nw)}% of ${WB.esc(wp.prev.name)}</span>` : ''}${wp.guardian ? `<span class="${wp.guardOk ? 'ok' : ''}">${wp.guardOk ? WB.icon('check', 1) : ''}${UI.guardReq(wp)}</span>` : ''}`; })()}</div>
         <div class="bar seg cyan"><i style="width:${G.worldProgress(nw).pct}%"></i></div>
+        ${(() => { const wp = G.worldProgress(nw); return wp.prev && wp.exploreOk && !wp.guardOk && G.battlesOpen() ? `<button class="btn gold block" type="button" data-guardian="${wp.prev.id}">${WB.icon('sword', 2)}Fight the guardian: ${WB.esc(wp.guardian.name)}</button>` : ''; })()}
       </div>` : `<div class="next-unlock pbox card"><span class="lbl">Every world unlocked</span><div class="nu-line">Keep exploring for artifacts and rewards.</div></div>`}
     `);
     $('#first-steps').hidden = !(s.onboarded && s.totalSteps === 0 && st !== 'on');
@@ -753,6 +754,16 @@
   const GEAR = ['weapons', 'potions', 'pets'];
   // open a hub (and one of its sections) from anywhere
   // the guardian requirement of a world (3.10.4): "Defeat Battle Turtle", and when battles aren't open yet, when they open
+  // 3.16.15: the guardian of a finished world steps out and the battle starts (unless a fight or a sheet is already open)
+  UI.guardianNow = (wid, tries = 0) => {
+    const s = S(), w = D.worldById[wid];
+    if (!w || s.bosses[wid] || !G.battlesOpen()) return;
+    // a level-up card, another sheet or a fight is open: wait for it to close (up to ~2 minutes), then step out
+    if ((WB.Battle && WB.Battle.st && !WB.Battle.st.over) || !$('#sheet').hidden || document.hidden) { s.enc.bossDue = wid; if (tries < 80) setTimeout(() => UI.guardianNow(wid, tries + 1), 1500); return; }
+    UI.toast({ kicker: w.name + ' · Guardian', title: G.guardianOf(wid).name + ' blocks the way forward', icon: 'sword', cls: 'big', ms: 2400 });
+    setTimeout(() => WB.BattleUI.challenge(wid), 900);
+  };
+  document.addEventListener('click', (e) => { const b = e.target.closest('[data-guardian]'); if (!b) return; WB.Sfx.play('tap'); WB.BattleUI.challenge(b.dataset.guardian); });
   UI.guardReq = (wp) => 'Defeat ' + WB.esc(wp.guardian.name) + (wp.guardOk || G.battlesOpen() ? '' : ' (battles open at level ' + D.BATTLE_LEVEL + ')');
   UI.goHub = (hub, sub, opt) => {
     UI.hub = hub; if (hub !== 'shop') UI.invHub = hub;
@@ -1412,7 +1423,7 @@
           : G.wk().found.includes(w.id) ? `<div class="wrow"><div class="wmeta"><span class="lbl here">Discovered</span><button class="btn gold sm" type="button" data-wk="gate" data-wid="${w.id}">Use Worldkey</button></div></div>`
           : `<div class="wrow"><span class="lbl wreq-h">${WB.icon('lock', 2)} To open this world</span>
             <ul class="wreq"><li class="${wp.levelOk ? 'ok' : ''}">${wp.levelOk ? WB.icon('check', 1) : '<i aria-hidden="true">•</i>'}Reach level ${w.unlock.level}</li>${wp.prev ? `<li class="${wp.exploreOk ? 'ok' : ''}">${wp.exploreOk ? WB.icon('check', 1) : '<i aria-hidden="true">•</i>'}Explore ${G.gatePct(w)}% of ${WB.esc(wp.prev.name)}</li>` : ''}${wp.guardian ? `<li class="${wp.guardOk ? 'ok' : ''}">${wp.guardOk ? WB.icon('check', 1) : '<i aria-hidden="true">•</i>'}${UI.guardReq(wp)}</li>` : ''}</ul>
-            <div class="bar seg"><i style="width:${wp.pct}%"></i></div><div class="wmeta"><span class="lbl">${Math.floor(wp.pct)}% of the way</span><span class="lbl">about ${WB.fmt(wp.stepsLeft)} steps to go</span></div></div>`}
+            <div class="bar seg"><i style="width:${wp.pct}%"></i></div><div class="wmeta"><span class="lbl">Unlock progress ${Math.floor(wp.pct)}%</span><span class="lbl">about ${WB.fmt(wp.stepsLeft)} steps to go</span></div></div>`}
           </div></div>`;
       }).join('')}</div></div>`);
     if (changed) WB.$$('[data-crthumb]', $('#scr-map')).forEach((c) => WB.paintThumb(c, { kind: 'cr', id: c.dataset.crthumb, face: 'left', sil: !!c.closest('.wnode.locked') }));

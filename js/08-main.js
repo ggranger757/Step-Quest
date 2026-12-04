@@ -120,6 +120,8 @@
     WB.bus.on('milestone', (m) => {
       UI.toast({ kicker: 'New discovery · ' + m.pct + '% explored', title: m.landmark + '  +' + m.coins, icon: 'map', cls: 'cyan' });
       if (m.pct === 100) UI.toast({ kicker: m.world.name, title: 'Fully explored', icon: 'flag', cls: 'gold' });
+      // 3.16.15: finishing a world calls out its guardian. Beat it to discover (and tune) the next world.
+      if (m.pct === 100 && !S().bosses[m.world.id] && G.battlesOpen()) setTimeout(() => UI.guardianNow(m.world.id), 2600);
     });
     // worlds open through the Worldkey now (07j-worldkey-ui.js): it travels there and says hello itself
     WB.bus.on('loc', () => { if (UI.tab === 'profile') UI.renderProfile(); });

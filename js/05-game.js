@@ -227,19 +227,21 @@
     const gateSteps = prev && !G.gateMet(w) ? Math.max(0, Math.ceil(prev.length * G.gatePct(w) / 100 - (S().worldSteps[prev.id] || 0))) : 0;
     const gatePct = prev ? Math.min(100, G.explorePct(prev.id) / G.gatePct(w) * 100) : 100;
     // guardOk: the guardian of the world before it is beaten; guardian: its creature (for "Defeat …")
-    return { pct: Math.min(xpPct, gatePct), xpLeft: Math.max(0, need - have), stepsLeft: Math.max(xpSteps, gateSteps), levelOk: S().level >= w.unlock.level, gateOk: G.gateMet(w),
+    // 3.16.15: progress toward UNLOCKING this world (level and exploring the one before), not exploring it; it waits at 95% for the guardian
+    return { pct: Math.min(xpPct, gatePct, !prev || G.guardianBeaten(prev.id) ? 100 : 95), xpLeft: Math.max(0, need - have), stepsLeft: Math.max(xpSteps, gateSteps), levelOk: S().level >= w.unlock.level, gateOk: G.gateMet(w),
       exploreOk: G.exploreMet(w), guardOk: !prev || G.guardianBeaten(prev.id), guardian: prev && G.guardianOf(prev.id), prev };
   };
   function checkWorlds() {
     const s = S();
     openWorlds();
     const w = G.world(), pct = G.explorePct(w.id), done = (s.milestones[w.id] = s.milestones[w.id] || []);
+    if (pct >= 100 && !s.bosses[w.id] && w.boss && s.enc.bossDue !== w.id) s.enc.bossDue = w.id;   // 3.16.15: also for saves from before, where it was cleared
     for (const m of [25, 50, 75, 100]) {
       if (pct >= m && !done.includes(m)) {
         done.push(m);
         const coins = Math.round(w.length / 40);
         s.coins += coins;
-        if (m === 100 && !s.bosses[w.id]) s.enc.bossDue = w.id; // the guardian shows up next
+        if (m === 100 && !s.bosses[w.id]) s.enc.bossDue = w.id; // 3.16.15: the guardian challenges you right away (08-main.js) and keeps coming back until beaten
         WB.bus.emit('milestone', { world: w, pct: m, coins, landmark: w.landmarks[m / 25 - 1] });
       }
     }
@@ -589,7 +591,7 @@
   };
   G.deferEncounter = (e) => {
     const s = S();
-    if (e.type === 'boss') { s.enc.bossDue = null; return; } // guardians wait on the map instead
+    if (e.type === 'boss') return;   // 3.16.15: an unbeaten guardian stays due: it steps out again at your next encounter
     if (s.enc.pending.some((p) => p.id === e.id)) return;
     if (e.type === 'druid' && e._answered && !e.mustFight) return;   // answered right: nothing left to wait for
     s.enc.pending.push(e);
@@ -630,7 +632,7 @@
     }
     if (e.type === 'druid' && choice === 'quiz') { out.quiz = e.quiz = e.quiz || G.druidQuestion(); return out; }   // the UI asks it; G.answerDruid settles it
     G.removePending(e);
-    if (e.type === 'boss' && choice === 'avoid') { s.enc.bossDue = null; out.text = 'You back away. The guardian waits for you on the world map.'; out.anim = 'leave'; }
+    if (e.type === 'boss' && choice === 'avoid') { out.text = 'You back away for now. The guardian will block your path again, and the next world stays sealed until you beat it.'; out.anim = 'leave'; }
     else switch (e.type + ':' + choice) {
       case 'nemesis:avoid': out.text = 'You slip off the road and hold your breath. ' + D.CREATURES[e.creature].name + ' loses your trail.'; out.anim = 'leave'; break;
       case 'druid:avoid': out.text = 'The Druid shrugs and melts back into the trees.'; out.anim = 'leave'; break;
@@ -768,13 +770,11 @@
       const tier = D.worldTier(w, s.level), lost = Math.min(s.coins, Math.round(s.coins * (0.05 + Math.random() * 0.05)) + 5 + Math.floor(Math.random() * 11) + tier * 2, 60 + tier * 25);
       s.coins -= lost; out.lostCoins = lost;
       if (e.creature === 'druid') G.druidLost();
-      if (e.boss) s.enc.bossDue = null;
     } else if (b.result === 'escaped') {   // it ran away badly hurt: half the battle XP, no coins or loot
       out.reward = { xp: Math.round((22 + D.worldTier(w, s.level) * 9) * (e.boss ? 4 : 1) * 0.5) };
       out.granted = G.grant(out.reward, true);
       s.enc.fights++; s.enc.count++; s.today.encounters++;
-      if (e.boss) s.enc.bossDue = null;   // a guardian that flees waits on the world map
-    } else if (e.boss) s.enc.bossDue = null;
+    }   // 3.16.15: a guardian that wins, flees or is left stays due (s.enc.bossDue) until you beat it
     G.after();
     return out;
   };

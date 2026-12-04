@@ -431,7 +431,6 @@
       if (!live.length && s.enc.next <= this.cam + ahead) {
         const pos = Math.max(s.enc.next, this.cam + ahead * 0.85);
         const enc = WB.Game.makeEncounter(WB.Game.firstEncounterType());
-        if (enc.type === 'boss') s.enc.bossDue = null;
         this.spawn(enc, pos);
         WB.Game.scheduleNext();
         if (s.enc.next < pos + 120) s.enc.next = pos + 260;
