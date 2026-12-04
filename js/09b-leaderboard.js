@@ -15,7 +15,7 @@
     ['artifacts', 'Artifacts'], ['bosses', 'Roaming bosses beaten'], ['best_day', 'Best day'], ['streak', 'Best streak'],
   ];
   // the stats on every card: [column, label, icon]
-  const CHIPS = [['steps', 'Steps', 'steps'], ['territory', 'Cells', 'flag'], ['battles', 'Wins', 'sword'], ['artifacts', 'Artifacts', 'gem'], ['bosses', 'Roaming bosses', 'trophy'], ['best_day', 'Best day', 'bolt']];
+  const CHIPS = [['steps', 'Steps', 'steps'], ['territory', 'Cells', 'flag'], ['battles', 'Wins', 'sword'], ['artifacts', 'Artifacts', 'gem'], ['guardians', 'World guardians', 'shield'], ['bosses', 'Roaming bosses', 'trophy'], ['best_day', 'Best day', 'bolt'], ['streak', 'Streak', 'flame'], ['worlds', 'Worlds', 'map']];   // 3.16.18: nine, a full 3x3
   const SYNC_MS = 5 * 60e3;
   LB.on = () => T && T.ready();
   const st = () => { const s = S(); if (!s.lb || typeof s.lb !== 'object') s.lb = { joined: false }; return s.lb; };
@@ -114,7 +114,7 @@
   const status = (r, me) => r.id === me || !WB.Arena ? '' : `<span class="lb-on ${onl.has(r.id) ? 'yes' : ''}">${onl.has(r.id) ? (onl.get(r.id) ? 'In a battle' : 'Online') : 'Offline'}</span>`;
   const row = (r, b, me) => `<li class="lb-row pbox ${r.id === me ? 'me' : ''} ${r.rk <= 3 ? 'top top' + r.rk : ''}" aria-label="Rank ${r.rk}: ${esc(r.name)}, level ${r.level}${r.id === me ? ' (you)' : ''}. ${CHIPS.map(([k, l]) => l + ' ' + WB.fmt(r[k] || 0)).join(', ')}.">
       <span class="lb-top"><span class="lb-rank">${typeof r.rk === 'number' && r.rk <= 3 ? ['🥇', '🥈', '🥉'][r.rk - 1] : r.rk}</span>${head(r)}
-      <span class="lb-who"><b>${esc(r.name)}${r.id === me ? '<small>You</small>' : ''}</b><small><i class="lb-dot" style="background:${D.isHex(r.color) ? r.color : '#8a84b5'}"></i>Lv ${r.level} · ${r.worlds} world${r.worlds === 1 ? '' : 's'}${r.streak ? ' · ' + r.streak + '-day streak' : ''}</small></span>
+      <span class="lb-who"><b>${esc(r.name)}${r.id === me ? '<small>You</small>' : ''}</b><small><i class="lb-dot" style="background:${D.isHex(r.color) ? r.color : '#8a84b5'}"></i>Lv ${r.level}</small></span>
       ${CHIPS.some(([k]) => k === b) ? '' : `<span class="lb-val">${esc(val(r, b))}</span>`}</span>${chips(r, b)}${r.id === me || !WB.Arena ? '' : `<span class="lb-cta">${status(r, me)}${cta(r, me)}</span>`}</li>`;
   function paint() {
     if (!root || !root.isConnected) return;
